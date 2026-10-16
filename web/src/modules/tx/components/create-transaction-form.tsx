@@ -1,4 +1,5 @@
 import { Button, DatePicker, Input } from '@cuan/ui';
+import { Link } from '@tanstack/react-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useGetAccountListQuery } from '@/modules/account/hooks/use-get-account-list-query';
@@ -27,9 +28,14 @@ export function CreateTransactionForm({ onSuccess, onCancel, defaultAccountId }:
 
   const accounts = accountsData?.data ?? [];
   const categories = categoriesData?.data ?? [];
+  const hasAccounts = accounts.length > 0;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!hasAccounts) {
+      setError(t('transactions.noAccountsBody'));
+      return;
+    }
     if (!description || !amount || !accountId || !categoryId || !date) {
       setError(t('common.error'));
       return;
@@ -141,21 +147,36 @@ export function CreateTransactionForm({ onSuccess, onCancel, defaultAccountId }:
           >
             {t('common.account')}
           </label>
-          <select
-            id="tx-account"
-            value={accountId}
-            onChange={e => setAccountId(e.target.value)}
-            className="flex h-10 w-full rounded-lg border border-input bg-background px-3 py-2 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            <option value="" disabled>
-              {t('transactions.selectAccount')}
-            </option>
-            {accounts.map(acc => (
-              <option key={acc.id} value={acc.id}>
-                {acc.name}
+          {!hasAccounts ? (
+            <div className="flex flex-col gap-3 rounded-lg border border-dashed border-border bg-muted/30 p-4">
+              <p className="text-sm text-foreground font-medium">
+                {t('transactions.noAccountsTitle')}
+              </p>
+              <p className="text-xs text-muted-foreground">{t('transactions.noAccountsBody')}</p>
+              <Link
+                to="/accounts"
+                className="inline-flex w-fit items-center justify-center rounded-md bg-primary px-4 py-2 text-xs font-semibold text-primary-foreground transition-all hover:bg-primary/90 active:scale-[0.98]"
+              >
+                {t('accounts.addAccount')}
+              </Link>
+            </div>
+          ) : (
+            <select
+              id="tx-account"
+              value={accountId}
+              onChange={e => setAccountId(e.target.value)}
+              className="flex h-10 w-full rounded-lg border border-input bg-background px-3 py-2 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              <option value="" disabled>
+                {t('transactions.selectAccount')}
               </option>
-            ))}
-          </select>
+              {accounts.map(acc => (
+                <option key={acc.id} value={acc.id}>
+                  {acc.name}
+                </option>
+              ))}
+            </select>
+          )}
         </div>
 
         <div className="flex flex-col gap-2">
@@ -193,7 +214,11 @@ export function CreateTransactionForm({ onSuccess, onCancel, defaultAccountId }:
         <Button type="button" variant="ghost" onClick={onCancel} className="h-9 px-4 text-sm">
           {t('common.cancel')}
         </Button>
-        <Button type="submit" disabled={isPending} className="h-9 px-6 text-sm shadow-tint">
+        <Button
+          type="submit"
+          disabled={isPending || !hasAccounts}
+          className="h-9 px-6 text-sm shadow-tint"
+        >
           {isPending ? t('common.loading') : t('common.save')}
         </Button>
       </div>

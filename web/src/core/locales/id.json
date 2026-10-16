@@ -110,6 +110,8 @@
     "typeIncome": "Pemasukan",
     "selectAccount": "Pilih rekening",
     "selectCategory": "Pilih kategori",
+    "noAccountsTitle": "Buat akun terlebih dahulu",
+    "noAccountsBody": "Kamu belum punya akun keuangan. Buat akun dulu sebelum mencatat transaksi.",
     "emptyTitle": "Belum ada transaksi",
     "emptyBody": "Catat pengeluaran pertamamu lewat Asisten, atau tambahkan manual di sini.",
     "deleteSuccess": "Transaksi dihapus",

@@ -110,6 +110,8 @@
     "typeIncome": "Income",
     "selectAccount": "Select account",
     "selectCategory": "Select category",
+    "noAccountsTitle": "Create an account first",
+    "noAccountsBody": "You don't have any financial accounts yet. Create one before recording a transaction.",
     "emptyTitle": "No transactions yet",
     "emptyBody": "Log your first expense from the Assistant, or add one manually here.",
     "deleteSuccess": "Transaction deleted",
