@@ -20,9 +20,9 @@ export function ChatInput({ value, onChange, onSubmit, isLoading }: ChatInputPro
             value={value}
             onChange={e => onChange(e.target.value)}
             placeholder={t('chat.inputPlaceholder')}
-            className="flex-1 bg-transparent border-none focus:outline-none focus:ring-0 text-sm text-foreground placeholder:text-muted-foreground/60 px-4 py-2.5"
+            className="flex-1 bg-transparent border-none focus:outline-none focus:ring-0 body-md text-foreground placeholder:text-muted-foreground/60 px-4 py-2.5"
             disabled={isLoading}
-            aria-label="Chat message"
+            aria-label={t('a11y.chatMessage')}
           />
           <Button
             type="submit"

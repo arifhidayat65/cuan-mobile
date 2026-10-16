@@ -21,7 +21,7 @@ export function AuthFormField({
 }: AuthFormFieldProps) {
   return (
     <div className="grid gap-2">
-      <label htmlFor={id} className="text-sm font-medium text-foreground">
+      <label htmlFor={id} className="body-md font-medium text-foreground">
         {label}
       </label>
       <Input

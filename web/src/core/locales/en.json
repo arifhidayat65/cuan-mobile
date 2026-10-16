@@ -63,7 +63,11 @@
     "welcomeBack": "Welcome back",
     "termsOfService": "Terms of Service",
     "privacyPolicy": "Privacy Policy",
-    "agreeToTerms": "By registering, you agree to our <termsLink>Terms of Service</termsLink> and <privacyLink>Privacy Policy</privacyLink>."
+    "agreeToTerms": "By registering, you agree to our <termsLink>Terms of Service</termsLink> and <privacyLink>Privacy Policy</privacyLink>.",
+    "tagline": "Private finance, tracked by chat. No spreadsheets required.",
+    "errorNameRequired": "Please enter your name.",
+    "errorEmailInvalid": "Please enter a valid email address.",
+    "errorPasswordShort": "Password must be at least 8 characters."
   },
   "dashboard": {
     "title": "Dashboard",
@@ -233,7 +237,12 @@
     "errorTitle": "Something went wrong",
     "emptyGreeting": "Halo! I'm Cuan.",
     "emptyHint": "Tell me what you spent, or ask where your money went.",
-    "newChat": "New chat"
+    "newChat": "New chat",
+    "clear": "Clear conversation",
+    "clearShort": "Clear",
+    "suggestion1": "Coffee 25k with GoPay",
+    "suggestion2": "What's my BCA account balance?",
+    "suggestion3": "Food spending this week?"
   },
   "profile": {
     "title": "Profile",
@@ -246,13 +255,18 @@
     "account": "Account",
     "joinedAt": "Joined",
     "dangerZone": "Danger zone",
-    "signOutConfirm": "Sign out of Cuan?"
+    "signOutConfirm": "Sign out of Cuan?",
+    "mobileWidgets": "Mobile dashboard widgets",
+    "mobileWidgetsDesc": "Choose up to {{max}} widgets for the mobile dashboard.",
+    "widgetsSelected": "widgets selected"
   },
   "categories": {
     "title": "Categories",
     "addCategory": "Add category",
     "categoryName": "Category name",
     "deleteConfirmTitle": "Delete this category?",
-    "deleteConfirmBody": "Transactions in this category will be kept but uncategorized."
+    "deleteConfirmBody": "Transactions in this category will be kept but uncategorized.",
+    "system": "System",
+    "namePlaceholder": "e.g. Subscriptions"
   }
 }

@@ -30,7 +30,7 @@ export function LoginPage() {
       await mutateAsync({ email, password });
       router.navigate({ to: '/chat' });
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Login failed');
+      setError(err instanceof Error ? err.message : t('auth.loginError'));
     }
   };
 

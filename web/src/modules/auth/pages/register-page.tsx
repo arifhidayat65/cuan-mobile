@@ -16,18 +16,13 @@ import { AuthFormField } from '../components/auth-form-field';
 import { AuthLayout } from '../components/auth-layout';
 import { useRegisterMutation } from '../hooks/use-register-mutation';
 
-function validateRegistration({
-  name,
-  email,
-  password,
-}: {
-  name: string;
-  email: string;
-  password: string;
-}) {
-  if (!name.trim()) return 'Please enter your name.';
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return 'Please enter a valid email address.';
-  if (password.length < 8) return 'Password must be at least 8 characters.';
+function validateRegistration(
+  { name, email, password }: { name: string; email: string; password: string },
+  t: (key: string) => string,
+) {
+  if (!name.trim()) return t('auth.errorNameRequired');
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return t('auth.errorEmailInvalid');
+  if (password.length < 8) return t('auth.errorPasswordShort');
   return null;
 }
 
@@ -42,7 +37,7 @@ export function RegisterPage() {
 
   const handleRegister = async (e: React.FormEvent) => {
     e.preventDefault();
-    const validationError = validateRegistration({ name, email, password });
+    const validationError = validateRegistration({ name, email, password }, t);
     if (validationError) {
       setError(validationError);
       return;
@@ -50,9 +45,10 @@ export function RegisterPage() {
     setError('');
     try {
       await mutateAsync({ name, email, password });
-      router.navigate({ to: '/chat' });
+      // Signup no longer auto-logs in (anti-enumeration). Redirect to login.
+      router.navigate({ to: '/login' });
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Registration failed');
+      setError(err instanceof Error ? err.message : t('auth.registerError'));
     }
   };
 

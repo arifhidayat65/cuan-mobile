@@ -1,10 +1,27 @@
 import { Badge, Button, Card, CardContent, CardHeader, CardTitle, Input, Skeleton } from '@cuan/ui';
-import { Check, Globe, LogOut, Monitor, Moon, Pencil, Sun, Trash2, User, X } from 'lucide-react';
+import {
+  Check,
+  Globe,
+  LayoutGrid,
+  LogOut,
+  Monitor,
+  Moon,
+  Pencil,
+  Sun,
+  Trash2,
+  User,
+  X,
+} from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ConfirmModal } from '@/components/confirm-modal';
 import { authClient } from '@/core/http';
 import { useTheme } from '@/core/theme-context';
+import {
+  ALL_WIDGETS,
+  MAX_MOBILE_WIDGETS,
+  useWidgetPreferences,
+} from '@/modules/dashboard/hooks/use-widget-preferences';
 import { useCreateCategoryMutation } from '../hooks/use-create-category-mutation';
 import { useDeleteCategoryMutation } from '../hooks/use-delete-category-mutation';
 import { useGetCategoriesQuery } from '../hooks/use-get-categories-query';
@@ -16,6 +33,7 @@ export function ProfilePage() {
   const { mutateAsync: logout, isPending: isLoggingOut } = useLogoutMutation();
   const { theme, resolvedTheme, setTheme } = useTheme();
   const { t, i18n } = useTranslation();
+  const { mobileWidgets, toggleWidget, resetWidgets } = useWidgetPreferences();
 
   const [isCreating, setIsCreating] = useState(false);
   const [newLabel, setNewLabel] = useState('');
@@ -118,12 +136,12 @@ export function ProfilePage() {
               </div>
             ) : (
               <div className="flex items-center gap-4">
-                <div className="flex items-center justify-center h-12 w-12 rounded-full glass-panel border-primary/20 text-primary shrink-0">
+                <div className="flex items-center justify-center h-12 w-12 rounded-full bg-card border border-primary/20 text-primary shrink-0">
                   <User size={20} />
                 </div>
                 <div>
-                  <p className="font-semibold text-base text-foreground">{user?.name || 'User'}</p>
-                  <p className="text-sm text-muted-foreground">{user?.email}</p>
+                  <p className="title-lg text-foreground">{user?.name || 'User'}</p>
+                  <p className="body-md text-muted-foreground">{user?.email}</p>
                 </div>
               </div>
             )}
@@ -137,6 +155,61 @@ export function ProfilePage() {
               >
                 <LogOut size={14} />
                 {isLoggingOut ? t('common.loading') : t('auth.signOut')}
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* Mobile Dashboard Widgets */}
+        <Card className="max-w-2xl mt-4">
+          <CardHeader>
+            <CardTitle className="label-caps text-muted-foreground flex items-center gap-2">
+              <LayoutGrid size={14} />
+              {t('profile.mobileWidgets')}
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="flex flex-col gap-4">
+            <p className="text-sm text-muted-foreground">
+              {t('profile.mobileWidgetsDesc', { max: MAX_MOBILE_WIDGETS })}
+            </p>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              {ALL_WIDGETS.map(widget => {
+                const selected = mobileWidgets.includes(widget.id);
+                const disabled = !selected && mobileWidgets.length >= MAX_MOBILE_WIDGETS;
+                return (
+                  <button
+                    key={widget.id}
+                    type="button"
+                    disabled={disabled}
+                    onClick={() => toggleWidget(widget.id)}
+                    className={`flex items-center gap-3 px-4 py-3 rounded-lg border text-sm font-medium transition-colors text-left ${
+                      selected
+                        ? 'border-primary bg-primary/10 text-foreground'
+                        : disabled
+                          ? 'border-border/50 bg-muted/30 text-muted-foreground/50 cursor-not-allowed'
+                          : 'border-border bg-card text-muted-foreground hover:border-primary/50 hover:text-foreground'
+                    }`}
+                  >
+                    <span
+                      className={`flex items-center justify-center h-5 w-5 rounded border shrink-0 ${
+                        selected
+                          ? 'border-primary bg-primary text-primary-foreground'
+                          : 'border-border'
+                      }`}
+                    >
+                      {selected && <Check size={12} />}
+                    </span>
+                    {t(widget.labelKey)}
+                  </button>
+                );
+              })}
+            </div>
+            <div className="flex items-center justify-between pt-2">
+              <p className="text-xs text-muted-foreground">
+                {mobileWidgets.length}/{MAX_MOBILE_WIDGETS} {t('profile.widgetsSelected')}
+              </p>
+              <Button variant="ghost" size="sm" onClick={resetWidgets}>
+                {t('common.reset')}
               </Button>
             </div>
           </CardContent>
@@ -169,7 +242,7 @@ export function ProfilePage() {
                   </label>
                   <Input
                     id="new-category-label"
-                    placeholder="e.g. Subscriptions"
+                    placeholder={t('categories.namePlaceholder')}
                     value={newLabel}
                     onChange={e => setNewLabel(e.target.value)}
                     className="h-8 text-sm"
@@ -267,10 +340,10 @@ export function ProfilePage() {
                     ) : (
                       <>
                         <div className="flex flex-col min-w-0">
-                          <span className="text-sm font-semibold text-foreground truncate">
+                          <span className="body-md font-semibold text-foreground truncate">
                             {category.label}
                           </span>
-                          <span className="text-xs text-muted-foreground font-mono">
+                          <span className="text-xs text-muted-foreground tabular-nums">
                             {category.name}
                           </span>
                         </div>
@@ -280,7 +353,7 @@ export function ProfilePage() {
                               variant="secondary"
                               className="bg-muted/40 text-muted-foreground border-border/10 font-normal py-0.5 px-2 font-mono"
                             >
-                              System
+                              {t('categories.system')}
                             </Badge>
                           ) : (
                             <div className="flex items-center gap-1">
@@ -323,10 +396,6 @@ export function ProfilePage() {
             <CardTitle className="label-caps text-muted-foreground">{t('profile.theme')}</CardTitle>
           </CardHeader>
           <CardContent className="flex flex-col gap-6">
-            <div>
-              <p className="font-semibold text-base text-foreground">{t('profile.theme')}</p>
-            </div>
-
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <Button
                 variant={theme === 'light' ? 'default' : 'outline'}
@@ -372,12 +441,6 @@ export function ProfilePage() {
             </CardTitle>
           </CardHeader>
           <CardContent className="flex flex-col gap-6">
-            <div>
-              <p className="font-semibold text-base text-foreground">
-                {t('profile.languageLabel')}
-              </p>
-            </div>
-
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <Button
                 variant={i18n.language.startsWith('id') ? 'default' : 'outline'}

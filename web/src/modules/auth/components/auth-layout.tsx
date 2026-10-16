@@ -1,6 +1,7 @@
 import { cn } from '@cuan/ui';
 import { Bot } from 'lucide-react';
 import type { ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
 
 export function AuthLayout({
   children,
@@ -13,6 +14,7 @@ export function AuthLayout({
   subtitle: string;
   className?: string;
 }) {
+  const { t } = useTranslation();
   return (
     <div className="relative flex min-h-full flex-col overflow-y-auto">
       {/* Ambient background layers */}
@@ -37,9 +39,7 @@ export function AuthLayout({
             <p className="body-lg text-muted-foreground mt-4 prose-short">{subtitle}</p>
           </div>
           <div className="hidden lg:block">
-            <p className="text-xs text-muted-foreground">
-              Private finance, tracked by chat. No spreadsheets required.
-            </p>
+            <p className="body-md text-muted-foreground">{t('auth.tagline')}</p>
           </div>
         </div>
 

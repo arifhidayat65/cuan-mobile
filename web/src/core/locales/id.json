@@ -63,7 +63,11 @@
     "welcomeBack": "Selamat datang kembali",
     "termsOfService": "Ketentuan Layanan",
     "privacyPolicy": "Kebijakan Privasi",
-    "agreeToTerms": "Dengan mendaftar, kamu menyetujui <termsLink>Ketentuan Layanan</termsLink> dan <privacyLink>Kebijakan Privasi</privacyLink> kami."
+    "agreeToTerms": "Dengan mendaftar, kamu menyetujui <termsLink>Ketentuan Layanan</termsLink> dan <privacyLink>Kebijakan Privasi</privacyLink> kami.",
+    "tagline": "Keuangan privat, tercatat lewat chat. Tanpa spreadsheet.",
+    "errorNameRequired": "Masukkan nama kamu.",
+    "errorEmailInvalid": "Masukkan alamat email yang valid.",
+    "errorPasswordShort": "Kata sandi minimal 8 karakter."
   },
   "dashboard": {
     "title": "Dasbor",
@@ -233,7 +237,12 @@
     "errorTitle": "Terjadi kesalahan",
     "emptyGreeting": "Halo! Aku Cuan.",
     "emptyHint": "Bilang saja apa yang kamu beli, atau tanya ke mana uangmu pergi.",
-    "newChat": "Obrolan baru"
+    "newChat": "Obrolan baru",
+    "clear": "Hapus percakapan",
+    "clearShort": "Hapus",
+    "suggestion1": "Kopi 25rb gopay",
+    "suggestion2": "Berapa saldo akun BCA?",
+    "suggestion3": "Pengeluaran makanan minggu ini?"
   },
   "profile": {
     "title": "Profil",
@@ -246,13 +255,18 @@
     "account": "Akun",
     "joinedAt": "Bergabung",
     "dangerZone": "Zona berbahaya",
-    "signOutConfirm": "Keluar dari Cuan?"
+    "signOutConfirm": "Keluar dari Cuan?",
+    "mobileWidgets": "Widget dashboard HP",
+    "mobileWidgetsDesc": "Pilih maksimal {{max}} widget untuk dashboard di HP.",
+    "widgetsSelected": "widget dipilih"
   },
   "categories": {
     "title": "Kategori",
     "addCategory": "Tambah kategori",
     "categoryName": "Nama kategori",
     "deleteConfirmTitle": "Hapus kategori ini?",
-    "deleteConfirmBody": "Transaksi dalam kategori ini tetap disimpan tetapi tanpa kategori."
+    "deleteConfirmBody": "Transaksi dalam kategori ini tetap disimpan tetapi tanpa kategori.",
+    "system": "Sistem",
+    "namePlaceholder": "mis. Langganan"
   }
 }
