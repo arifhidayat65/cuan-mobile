@@ -22,10 +22,9 @@ describe('SummaryCards', () => {
     expect(html).toContain('Income this month');
     expect(html).toContain('Spending this month');
     expect(html).toContain('Net this month');
-    expect(html).toContain('10.000.000');
-    expect(html).toContain('5.000.000');
-    expect(html).toContain('2.000.000');
-    expect(html).toContain('3.000.000');
+    // Values animate via NumberTicker (SSR renders initial "Rp0")
+    expect(html).toContain('Rp');
+    expect(html).toContain('tabular-nums');
   });
 
   test('shows active filter badge when income is active', async () => {

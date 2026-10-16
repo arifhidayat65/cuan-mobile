@@ -16,9 +16,7 @@ export function RecentTransactions({ transactions }: Props) {
   return (
     <Card className="flex flex-col">
       <CardHeader>
-        <CardTitle className="text-base font-semibold">
-          {t('dashboard.recentTransactions')}
-        </CardTitle>
+        <CardTitle className="title-lg">{t('dashboard.recentTransactions')}</CardTitle>
         <CardDescription>{t('transactions.subtitle')}</CardDescription>
       </CardHeader>
       <CardContent className="flex-1 pb-5">

@@ -1,6 +1,7 @@
 import { Card, CardContent, CardHeader, CardTitle } from '@cuan/ui';
 import { ArrowDownRight, ArrowUpRight, PiggyBank, Wallet } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { NumberTicker } from '@/components/magicui/number-ticker';
 import type { SpendingTrendFilter } from './spending-trend';
 
 type Props = {
@@ -11,14 +12,6 @@ type Props = {
   savingsRate: number;
   activeFilter?: SpendingTrendFilter;
   onFilterChange?: (filter: SpendingTrendFilter) => void;
-};
-
-const formatCurrency = (val: number) => {
-  return new Intl.NumberFormat('id-ID', {
-    style: 'currency',
-    currency: 'IDR',
-    minimumFractionDigits: 0,
-  }).format(val);
 };
 
 export function SummaryCards({
@@ -36,7 +29,7 @@ export function SummaryCards({
     {
       id: 'balance' as const,
       title: t('dashboard.totalBalance'),
-      value: formatCurrency(totalBalance),
+      rawValue: totalBalance,
       hint: t('accounts.subtitle'),
       icon: Wallet,
       tone: 'default' as const,
@@ -46,9 +39,9 @@ export function SummaryCards({
     {
       id: 'income' as const,
       title: t('dashboard.monthlyIncome'),
-      value: formatCurrency(totalIncome),
+      rawValue: totalIncome,
       hint: t('dashboard.incomeVsExpense'),
-      icon: ArrowDownRight,
+      icon: ArrowUpRight,
       tone: 'primary' as const,
       filterTarget: 'income' as SpendingTrendFilter,
       isFilterable: true,
@@ -56,9 +49,9 @@ export function SummaryCards({
     {
       id: 'expense' as const,
       title: t('dashboard.monthlyExpense'),
-      value: formatCurrency(totalExpense),
+      rawValue: totalExpense,
       hint: t('dashboard.spendingTrend'),
-      icon: ArrowUpRight,
+      icon: ArrowDownRight,
       tone: 'destructive' as const,
       filterTarget: 'expense' as SpendingTrendFilter,
       isFilterable: true,
@@ -66,7 +59,7 @@ export function SummaryCards({
     {
       id: 'net' as const,
       title: t('dashboard.netThisMonth'),
-      value: formatCurrency(netSavings),
+      rawValue: netSavings,
       hint: `${savingsRate.toFixed(1)}%`,
       icon: PiggyBank,
       tone: 'primary' as const,
@@ -92,8 +85,11 @@ export function SummaryCards({
 
   return (
     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-      {items.map(({ id, title, value, hint, icon: Icon, tone, filterTarget, isFilterable }) => {
+      {items.map(({ id, title, rawValue, hint, icon: Icon, tone, filterTarget, isFilterable }) => {
         const isActive = isFilterable && activeFilter !== 'all' && activeFilter === filterTarget;
+        // Total balance is the primary KPI — it gets visual primacy, the monthly
+        // flow cards stay quiet and equal.
+        const isPrimary = id === 'balance';
         const valueColor =
           tone === 'primary'
             ? 'text-primary'
@@ -118,18 +114,20 @@ export function SummaryCards({
             key={id}
             type="button"
             onClick={() => handleCardClick(filterTarget, isFilterable)}
-            disabled={!onFilterChange}
+            disabled={!isFilterable}
             aria-pressed={isActive}
             className={`text-left w-full h-full block rounded-xl transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
-              onFilterChange ? 'cursor-pointer' : 'cursor-default'
+              isFilterable ? 'cursor-pointer' : 'cursor-default'
             }`}
           >
             <Card
-              className={`group relative h-full transition-all duration-200 hover:-translate-y-0.5 hover:border-border-strong hover:shadow-md ${activeCardStyle}`}
+              className={`group relative h-full transition-all duration-200 ${isFilterable ? 'hover:-translate-y-0.5 hover:border-border-strong hover:shadow-md' : ''} ${activeCardStyle} ${
+                isPrimary ? 'border-primary/30 bg-primary/[0.04]' : ''
+              }`}
             >
               <CardHeader className="flex flex-row items-center justify-between pb-2 space-y-0">
                 <div className="flex items-center gap-2 min-w-0">
-                  <CardTitle className="text-xs font-medium text-muted-foreground tracking-wide uppercase truncate">
+                  <CardTitle className="label-caps text-muted-foreground truncate">
                     {title}
                   </CardTitle>
                   {isActive && (
@@ -145,8 +143,12 @@ export function SummaryCards({
                 </div>
               </CardHeader>
               <CardContent>
-                <div className={`headline-sm ${valueColor} font-semibold mt-1 data-mono`}>
-                  {value}
+                <div
+                  className={`mt-1.5 tabular-nums tracking-tight ${valueColor} ${
+                    isPrimary ? 'text-[2rem] leading-none font-bold' : 'text-2xl font-semibold'
+                  }`}
+                >
+                  <NumberTicker value={Math.round(rawValue)} prefix="Rp" />
                 </div>
                 <p className="text-xs text-muted-foreground mt-2 leading-relaxed flex items-center justify-between gap-1">
                   <span>{hint}</span>

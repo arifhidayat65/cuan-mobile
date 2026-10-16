@@ -17,8 +17,9 @@ describe('SpendingTrend', () => {
     const html = renderToString(React.createElement(SpendingTrend, { daily: mockDaily }));
     expect(html).toBeDefined();
     expect(html).toContain('Spending trend');
-    expect(html).toContain('1.500.000'); // total income
-    expect(html).toContain('650.000'); // total expense
+    // KPI values use NumberTicker (animates client-side; SSR renders initial "Rp0")
+    expect(html).toContain('Rp');
+    expect(html).toContain('tabular-nums');
   });
 
   test('renders empty state when daily is empty', async () => {
@@ -38,9 +39,9 @@ describe('SpendingTrend', () => {
     );
     expect(html).toBeDefined();
     expect(html).toContain('Total income');
-    expect(html).toContain('1.500.000');
+    // Value animates via NumberTicker (SSR renders initial state)
+    expect(html).toContain('Rp');
     expect(html).toContain('Daily average');
-    expect(html).toContain('500.000'); // 1,500,000 / 3
   });
 
   test('renders with expense filter and calculates average and peak', async () => {
@@ -53,7 +54,8 @@ describe('SpendingTrend', () => {
     );
     expect(html).toBeDefined();
     expect(html).toContain('Total expense');
-    expect(html).toContain('650.000');
+    // Value animates via NumberTicker (SSR renders initial state)
+    expect(html).toContain('Rp');
     expect(html).toContain('Daily average');
   });
 

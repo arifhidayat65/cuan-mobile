@@ -9,6 +9,8 @@ import {
   Tooltip,
   type TooltipContentProps,
 } from 'recharts';
+import { useTheme } from '@/core/theme-context';
+import { formatCurrency } from '@/core/utils/format';
 
 type CategoryTooltipProps = Partial<TooltipContentProps<number, string>>;
 
@@ -23,15 +25,7 @@ type Props = {
   categories: CategoryItem[];
 };
 
-const formatCurrency = (val: number) => {
-  return new Intl.NumberFormat('id-ID', {
-    style: 'currency',
-    currency: 'IDR',
-    minimumFractionDigits: 0,
-  }).format(val);
-};
-
-const CHART_COLORS = [
+const CHART_COLORS_DARK = [
   '#3d8f73',
   '#5da88e',
   '#7ec0a9',
@@ -42,9 +36,22 @@ const CHART_COLORS = [
   '#4a5a52',
 ];
 
+const CHART_COLORS_LIGHT = [
+  '#2a7a5f',
+  '#3d8f73',
+  '#4da382',
+  '#5da88e',
+  '#6eb89a',
+  '#7ec0a9',
+  '#8fc9b5',
+  '#a0d4c1',
+];
+
 export function CategoryBreakdown({ categories }: Props) {
   const { t } = useTranslation();
+  const { resolvedTheme } = useTheme();
   const [activeIndex, setActiveIndex] = useState<number | null>(null);
+  const CHART_COLORS = resolvedTheme === 'dark' ? CHART_COLORS_DARK : CHART_COLORS_LIGHT;
 
   const sortedCategories = useMemo(
     () => [...categories].sort((a, b) => Number(b.amount) - Number(a.amount)),
@@ -72,13 +79,13 @@ export function CategoryBreakdown({ categories }: Props) {
           </div>
           <div className="flex justify-between items-center gap-4 text-xs">
             <span className="text-muted-foreground">{t('common.amount')}:</span>
-            <span className="font-mono font-medium text-foreground">
+            <span className="font-medium text-foreground tabular-nums">
               {formatCurrency(data.amount)}
             </span>
           </div>
           <div className="flex justify-between items-center gap-4 mt-1.5 text-xs">
-            <span className="text-muted-foreground">Share:</span>
-            <span className="font-mono font-medium text-foreground">
+            <span className="text-muted-foreground">{t('common.share')}</span>
+            <span className="font-medium text-foreground tabular-nums">
               {data.percentage.toFixed(1)}%
             </span>
           </div>
@@ -91,9 +98,7 @@ export function CategoryBreakdown({ categories }: Props) {
   return (
     <Card className="flex flex-col h-full min-h-[420px]">
       <CardHeader>
-        <CardTitle className="text-base font-semibold">
-          {t('dashboard.categoryBreakdown')}
-        </CardTitle>
+        <CardTitle className="title-lg">{t('dashboard.categoryBreakdown')}</CardTitle>
         <CardDescription>{t('transactions.subtitle')}</CardDescription>
       </CardHeader>
       <CardContent className="flex-1 flex flex-col pt-0 pb-4">
@@ -151,10 +156,10 @@ export function CategoryBreakdown({ categories }: Props) {
                 <span className="text-[11px] font-medium text-muted-foreground uppercase tracking-wider truncate max-w-[110px]">
                   {activeItem ? activeItem.label : t('dashboard.totalExpenses')}
                 </span>
-                <span className="font-mono text-sm font-semibold text-foreground mt-0.5">
+                <span className="text-sm font-semibold text-foreground mt-0.5 tabular-nums">
                   {formatCurrency(activeItem ? activeItem.amount : totalExpenses)}
                 </span>
-                <span className="text-[10px] text-muted-foreground font-mono mt-0.5">
+                <span className="text-[10px] text-muted-foreground mt-0.5 tabular-nums">
                   {activeItem
                     ? `${activeItem.percentage.toFixed(1)}%`
                     : `${sortedCategories.length} ${t('common.category').toLowerCase()}`}
@@ -193,7 +198,7 @@ export function CategoryBreakdown({ categories }: Props) {
                         </span>
                       </div>
                       <div className="flex items-center gap-2 text-muted-foreground shrink-0">
-                        <span className="font-mono text-xs">{formatCurrency(entry.amount)}</span>
+                        <span className="text-xs tabular-nums">{formatCurrency(entry.amount)}</span>
                         <span className="text-[10px] px-1.5 py-0.5 rounded bg-muted/50 font-semibold data-mono min-w-[38px] text-right">
                           {entry.percentage.toFixed(1)}%
                         </span>

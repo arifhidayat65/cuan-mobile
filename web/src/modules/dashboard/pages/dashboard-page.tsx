@@ -1,19 +1,25 @@
 import { Skeleton } from '@cuan/ui';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { BlurFade } from '@/components/magicui/blur-fade';
 import { useGetAccountListQuery } from '@/modules/account/hooks/use-get-account-list-query';
+import { currentMonthString } from '@/modules/budget/types';
 import { useGetTransactionListQuery } from '@/modules/tx/hooks/use-get-transaction-list-query';
+import { BudgetOverview } from '../components/budget-overview';
 import { CategoryBreakdown } from '../components/category-breakdown';
+import { HealthScoreCard } from '../components/health-score-card';
 import { RecentTransactions } from '../components/recent-transactions';
 import { SpendingTrend, type SpendingTrendFilter } from '../components/spending-trend';
 import { SummaryCards } from '../components/summary-cards';
 import { useGetDashboardStatsQuery } from '../hooks/use-get-dashboard-stats-query';
+import { type DashboardWidgetId, useWidgetPreferences } from '../hooks/use-widget-preferences';
 
 export function DashboardPage() {
   const { t } = useTranslation();
   const [range, setRange] = useState('30d');
   const [accountId, setAccountId] = useState('');
   const [trendFilter, setTrendFilter] = useState<SpendingTrendFilter>('all');
+  const { mobileWidgets } = useWidgetPreferences();
   const { data: accountsData, isLoading: accountsLoading } = useGetAccountListQuery();
   const accounts = accountsData?.data ?? [];
 
@@ -64,6 +70,37 @@ export function DashboardPage() {
   const stats = statsData?.data;
   const isLoading = accountsLoading || statsLoading || transactionsLoading;
 
+  // Render a single widget by ID (for mobile)
+  const renderWidget = (id: DashboardWidgetId) => {
+    if (!stats) return null;
+    switch (id) {
+      case 'summary':
+        return (
+          <SummaryCards
+            totalBalance={totalBalance}
+            totalIncome={stats.summary.totalIncome}
+            totalExpense={stats.summary.totalExpense}
+            netSavings={stats.summary.netSavings}
+            savingsRate={stats.summary.savingsRate}
+            activeFilter={trendFilter}
+            onFilterChange={setTrendFilter}
+          />
+        );
+      case 'spending-trend':
+        return (
+          <SpendingTrend daily={stats.daily} filter={trendFilter} onFilterChange={setTrendFilter} />
+        );
+      case 'category-breakdown':
+        return <CategoryBreakdown categories={stats.categories} />;
+      case 'budget-overview':
+        return <BudgetOverview />;
+      case 'health-score':
+        return <HealthScoreCard month={currentMonthString()} />;
+      case 'recent-transactions':
+        return <RecentTransactions transactions={transactions} />;
+    }
+  };
+
   if (statsError) {
     return (
       <div className="flex flex-col flex-1 items-center justify-center p-8">
@@ -83,7 +120,7 @@ export function DashboardPage() {
         {/* Header */}
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-6 pb-4 border-b border-border">
           <div>
-            <h1 className="display-lg-mobile lg:display-lg text-foreground">
+            <h1 className="display-lg-mobile lg:display-lg text-foreground font-serif tracking-tight">
               {t('dashboard.title')}
             </h1>
             <p className="body-lg text-muted-foreground mt-2 prose-short">
@@ -116,7 +153,7 @@ export function DashboardPage() {
                 {t('common.thisWeek')}
               </option>
               <option value="30d" className="bg-card text-foreground">
-                30 {t('common.today').toLowerCase()}
+                {t('common.last30Days')}
               </option>
               <option value="this-month" className="bg-card text-foreground">
                 {t('common.thisMonth')}
@@ -132,7 +169,10 @@ export function DashboardPage() {
           <div className="flex flex-col gap-10">
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
               {[1, 2, 3, 4].map(id => (
-                <div key={id} className="rounded-xl glass-panel p-6 flex flex-col gap-4">
+                <div
+                  key={id}
+                  className="rounded-xl bg-card border border-border p-6 flex flex-col gap-4"
+                >
                   <Skeleton className="h-4 w-20" />
                   <Skeleton className="h-8 w-32" />
                   <Skeleton className="h-3 w-40" />
@@ -140,11 +180,11 @@ export function DashboardPage() {
               ))}
             </div>
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-              <div className="rounded-xl glass-panel p-6 flex flex-col gap-4 h-[320px]">
+              <div className="rounded-xl bg-card border border-border p-6 flex flex-col gap-4 h-[320px]">
                 <Skeleton className="h-6 w-32" />
                 <Skeleton className="flex-1 w-full" />
               </div>
-              <div className="rounded-xl glass-panel p-6 flex flex-col gap-4 h-[320px]">
+              <div className="rounded-xl bg-card border border-border p-6 flex flex-col gap-4 h-[320px]">
                 <Skeleton className="h-6 w-32" />
                 <Skeleton className="flex-1 w-full" />
               </div>
@@ -152,26 +192,55 @@ export function DashboardPage() {
           </div>
         ) : stats ? (
           <>
-            <SummaryCards
-              totalBalance={totalBalance}
-              totalIncome={stats.summary.totalIncome}
-              totalExpense={stats.summary.totalExpense}
-              netSavings={stats.summary.netSavings}
-              savingsRate={stats.summary.savingsRate}
-              activeFilter={trendFilter}
-              onFilterChange={setTrendFilter}
-            />
-
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-              <SpendingTrend
-                daily={stats.daily}
-                filter={trendFilter}
-                onFilterChange={setTrendFilter}
-              />
-              <CategoryBreakdown categories={stats.categories} />
+            {/* Mobile: only selected widgets (max 3) */}
+            <div className="flex flex-col gap-6 lg:hidden">
+              {mobileWidgets.map((id, i) => (
+                <BlurFade key={id} delay={0.05 + i * 0.06} offset={4} blur="4px">
+                  {renderWidget(id)}
+                </BlurFade>
+              ))}
             </div>
 
-            <RecentTransactions transactions={transactions} />
+            {/* Desktop: full layout */}
+            <div className="hidden lg:flex flex-col gap-10">
+              <BlurFade delay={0.05} offset={6} blur="4px">
+                <SummaryCards
+                  totalBalance={totalBalance}
+                  totalIncome={stats.summary.totalIncome}
+                  totalExpense={stats.summary.totalExpense}
+                  netSavings={stats.summary.netSavings}
+                  savingsRate={stats.summary.savingsRate}
+                  activeFilter={trendFilter}
+                  onFilterChange={setTrendFilter}
+                />
+              </BlurFade>
+
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+                <BlurFade delay={0.11} offset={6} blur="4px" className="h-full min-w-0">
+                  <SpendingTrend
+                    daily={stats.daily}
+                    filter={trendFilter}
+                    onFilterChange={setTrendFilter}
+                  />
+                </BlurFade>
+                <BlurFade delay={0.17} offset={6} blur="4px" className="h-full min-w-0">
+                  <CategoryBreakdown categories={stats.categories} />
+                </BlurFade>
+              </div>
+
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+                <BlurFade delay={0.23} offset={6} blur="4px" className="h-full min-w-0">
+                  <BudgetOverview />
+                </BlurFade>
+                <BlurFade delay={0.29} offset={6} blur="4px" className="h-full min-w-0">
+                  <HealthScoreCard month={currentMonthString()} />
+                </BlurFade>
+              </div>
+
+              <BlurFade delay={0.35} offset={6} blur="4px">
+                <RecentTransactions transactions={transactions} />
+              </BlurFade>
+            </div>
           </>
         ) : null}
       </div>

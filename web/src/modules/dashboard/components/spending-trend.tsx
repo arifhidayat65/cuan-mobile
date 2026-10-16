@@ -15,6 +15,8 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
+import { NumberTicker } from '@/components/magicui/number-ticker';
+import { formatCurrency } from '@/core/utils/format';
 
 export type SpendingTrendFilter = 'all' | 'income' | 'expense';
 export type SpendingTrendView = 'bars' | 'net';
@@ -33,14 +35,6 @@ export type SpendingTrendProps = {
   onFilterChange?: (filter: SpendingTrendFilter) => void;
   view?: SpendingTrendView;
   onViewChange?: (view: SpendingTrendView) => void;
-};
-
-const formatCurrency = (val: number) => {
-  return new Intl.NumberFormat('id-ID', {
-    style: 'currency',
-    currency: 'IDR',
-    minimumFractionDigits: 0,
-  }).format(val);
 };
 
 const formatCompact = (val: number) => {
@@ -67,6 +61,27 @@ const formatFullDateLabel = (dateStr: string, locale = 'id-ID') => {
     return dateStr;
   }
 };
+
+/** KPI value with animated ticker — tabular numerals keep digits aligned. */
+function KpiValue({
+  value,
+  tone = 'default',
+}: {
+  value: number;
+  tone?: 'primary' | 'destructive' | 'default';
+}) {
+  const color =
+    tone === 'primary'
+      ? 'text-primary'
+      : tone === 'destructive'
+        ? 'text-destructive'
+        : 'text-foreground';
+  return (
+    <span className={`font-semibold ${color} text-xs sm:text-sm mt-0.5 tabular-nums`}>
+      <NumberTicker value={Math.round(value)} prefix="Rp" />
+    </span>
+  );
+}
 
 export function SpendingTrend({
   daily,
@@ -139,7 +154,7 @@ export function SpendingTrend({
     return (
       <Card className="flex flex-col h-full min-h-[380px]">
         <CardHeader>
-          <CardTitle className="text-base font-semibold">{t('dashboard.spendingTrend')}</CardTitle>
+          <CardTitle className="title-lg">{t('dashboard.spendingTrend')}</CardTitle>
           <CardDescription>{t('dashboard.incomeVsExpense')}</CardDescription>
         </CardHeader>
         <CardContent className="flex-1 flex flex-col items-center justify-center text-muted-foreground py-14 gap-2">
@@ -186,7 +201,7 @@ export function SpendingTrend({
                       {entryName === 'net' ? t('dashboard.netCashFlow') : entryName}
                     </span>
                   </div>
-                  <span className="font-mono font-medium text-xs text-foreground">
+                  <span className="font-medium text-xs text-foreground tabular-nums">
                     {formatCurrency(Number(entry.value))}
                   </span>
                 </div>
@@ -197,7 +212,7 @@ export function SpendingTrend({
               <div className="pt-1.5 border-t border-border/20 flex justify-between items-center gap-4">
                 <span className="text-muted-foreground text-xs">{t('dashboard.netCashFlow')}</span>
                 <span
-                  className={`font-mono font-medium text-xs ${
+                  className={`font-medium text-xs tabular-nums ${
                     net >= 0 ? 'text-primary' : 'text-destructive'
                   }`}
                 >
@@ -225,7 +240,7 @@ export function SpendingTrend({
     <Card className="flex flex-col h-full min-h-[420px] relative">
       <CardHeader className="flex flex-col sm:flex-row sm:items-center justify-between pb-2 gap-4">
         <div>
-          <CardTitle className="text-base font-semibold">{t('dashboard.spendingTrend')}</CardTitle>
+          <CardTitle className="title-lg">{t('dashboard.spendingTrend')}</CardTitle>
           <CardDescription className="mt-0.5 leading-snug">{descriptionText}</CardDescription>
         </div>
 
@@ -315,28 +330,27 @@ export function SpendingTrend({
                 <span className="text-muted-foreground text-[11px] font-medium">
                   {t('transactions.typeIncome')}
                 </span>
-                <span className="font-semibold text-primary font-mono text-xs sm:text-sm mt-0.5">
-                  {formatCurrency(totalIncome)}
-                </span>
+                <KpiValue value={totalIncome} tone="primary" />
               </div>
               <div className="flex flex-col">
                 <span className="text-muted-foreground text-[11px] font-medium">
                   {t('transactions.typeExpense')}
                 </span>
-                <span className="font-semibold text-destructive font-mono text-xs sm:text-sm mt-0.5">
-                  {formatCurrency(totalExpense)}
-                </span>
+                <KpiValue value={totalExpense} tone="destructive" />
               </div>
               <div className="flex flex-col col-span-2 sm:col-span-1">
                 <span className="text-muted-foreground text-[11px] font-medium">
                   {t('dashboard.netCashFlow')}
                 </span>
                 <span
-                  className={`font-semibold font-mono text-xs sm:text-sm mt-0.5 ${
+                  className={`font-semibold text-xs sm:text-sm mt-0.5 tabular-nums ${
                     netTotal >= 0 ? 'text-primary' : 'text-destructive'
                   }`}
                 >
-                  {netTotal >= 0 ? `+${formatCurrency(netTotal)}` : formatCurrency(netTotal)}
+                  <NumberTicker
+                    value={Math.abs(Math.round(netTotal))}
+                    prefix={netTotal >= 0 ? '+Rp' : '-Rp'}
+                  />
                 </span>
               </div>
             </>
@@ -346,23 +360,19 @@ export function SpendingTrend({
                 <span className="text-muted-foreground text-[11px] font-medium">
                   {t('dashboard.totalIncome')}
                 </span>
-                <span className="font-semibold text-primary font-mono text-xs sm:text-sm mt-0.5">
-                  {formatCurrency(totalIncome)}
-                </span>
+                <KpiValue value={totalIncome} tone="primary" />
               </div>
               <div className="flex flex-col">
                 <span className="text-muted-foreground text-[11px] font-medium">
                   {t('dashboard.dailyAverage')}
                 </span>
-                <span className="font-semibold text-foreground font-mono text-xs sm:text-sm mt-0.5">
-                  {formatCurrency(avgIncome)}
-                </span>
+                <KpiValue value={avgIncome} />
               </div>
               <div className="flex flex-col col-span-2 sm:col-span-1">
                 <span className="text-muted-foreground text-[11px] font-medium">
                   {t('dashboard.peakDay')}
                 </span>
-                <span className="font-semibold text-foreground font-mono text-xs sm:text-sm mt-0.5 truncate">
+                <span className="font-semibold text-foreground text-xs sm:text-sm mt-0.5 truncate tabular-nums">
                   {peakIncomeDay.income > 0
                     ? `${formatCurrency(peakIncomeDay.income)} (${formatDateLabel(peakIncomeDay.date, locale)})`
                     : '-'}
@@ -375,23 +385,19 @@ export function SpendingTrend({
                 <span className="text-muted-foreground text-[11px] font-medium">
                   {t('dashboard.totalExpense')}
                 </span>
-                <span className="font-semibold text-destructive font-mono text-xs sm:text-sm mt-0.5">
-                  {formatCurrency(totalExpense)}
-                </span>
+                <KpiValue value={totalExpense} tone="destructive" />
               </div>
               <div className="flex flex-col">
                 <span className="text-muted-foreground text-[11px] font-medium">
                   {t('dashboard.dailyAverage')}
                 </span>
-                <span className="font-semibold text-foreground font-mono text-xs sm:text-sm mt-0.5">
-                  {formatCurrency(avgExpense)}
-                </span>
+                <KpiValue value={avgExpense} />
               </div>
               <div className="flex flex-col col-span-2 sm:col-span-1">
                 <span className="text-muted-foreground text-[11px] font-medium">
                   {t('dashboard.peakDay')}
                 </span>
-                <span className="font-semibold text-foreground font-mono text-xs sm:text-sm mt-0.5 truncate">
+                <span className="font-semibold text-foreground text-xs sm:text-sm mt-0.5 truncate tabular-nums">
                   {peakExpenseDay.expense > 0
                     ? `${formatCurrency(peakExpenseDay.expense)} (${formatDateLabel(peakExpenseDay.date, locale)})`
                     : '-'}
