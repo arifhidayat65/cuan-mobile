@@ -34,7 +34,7 @@ export function AccountsPage() {
   return (
     <div className="flex flex-col flex-1 min-h-0 overflow-y-auto">
       <div className="px-5 pt-10 pb-28 lg:pb-10 sm:px-8 lg:px-16 xl:px-20 max-w-[1440px] mx-auto w-full flex flex-col gap-8">
-        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-6 pb-3 border-b border-border/10">
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-6 pb-3 border-b border-border">
           <div>
             <h1 className="display-lg-mobile lg:headline-md text-foreground">
               {t('accounts.title')}
@@ -103,7 +103,11 @@ export function AccountsPage() {
         {!isLoading && !isError && accounts.length > 0 && (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
             {accounts.map(account => (
-              <AccountCard key={account.id} account={account} />
+              <AccountCard
+                key={account.id}
+                account={account}
+                isOnlyAccount={accounts.length === 1}
+              />
             ))}
           </div>
         )}

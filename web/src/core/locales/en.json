@@ -193,6 +193,7 @@
     "deleteAccount": "Delete account",
     "deleteConfirmTitle": "Delete this account?",
     "deleteConfirmBody": "Transactions linked to this account will be kept but detached. This cannot be undone.",
+    "deleteDefaultHint": "The default account cannot be deleted. Set another account as default first.",
     "accountName": "Account name",
     "accountType": "Account type",
     "typeBank": "Bank",

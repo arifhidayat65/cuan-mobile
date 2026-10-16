@@ -193,6 +193,7 @@
     "deleteAccount": "Hapus rekening",
     "deleteConfirmTitle": "Hapus rekening ini?",
     "deleteConfirmBody": "Transaksi terkait tetap disimpan tetapi tidak lagi terhubung ke rekening ini. Tindakan ini tidak bisa dibatalkan.",
+    "deleteDefaultHint": "Rekening utama tidak dapat dihapus. Jadikan rekening lain sebagai utama terlebih dahulu.",
     "accountName": "Nama rekening",
     "accountType": "Tipe rekening",
     "typeBank": "Bank",
