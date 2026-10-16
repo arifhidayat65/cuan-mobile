@@ -230,9 +230,21 @@ Setelah Task 3–4 selesai: kirim screenshot/deskripsi home (mobile) + dashboard
 
 ---
 
-### Task 11+: Bug-fix Android dari QA audit (diisi setelah audit selesai)
+### Task 11+: Bug-fix Android dari QA audit
 
-Laporan QA audit: `~/workspace/cuan-mobile/docs/android-bug-audit.md` (sedang dikerjakan agent terpisah). Setiap temuan High/Medium menjadi task tersendiri dengan pola: tulis test yang mereproduksi → perbaiki → verifikasi → commit `fix(flutter): ...`.
+Laporan QA audit: `~/workspace/cuan-mobile/docs/android-bug-audit.md` (selesai 2026-10-16). Kabar baik: semua 27 endpoint API cocok dengan backend, AndroidManifest sudah benar. Temuan yang menjadi task:
+
+**Task 11 [HIGH]: Tampilkan error state di semua halaman** — 7 halaman (home, activity, budgets, accounts, recurring, savings, debts) cubit-nya sudah emit `*.error` tapi presentation tidak menanganinya; user melihat data kosong tanpa pesan/retry. Pola per task: tulis test yang mereproduksi (cubit emit error → pastikan UI menampilkan pesan + tombol retry) → implementasikan → verifikasi → commit `fix(flutter): tampilkan error state di <halaman>`.
+
+**Task 12 [HIGH]: Perbaiki "Backup data"** — `settings_page.dart:410`: JSON dibuang setelah download, hanya snackbar "Backup siap" (fitur placebo). Implementasikan penyimpanan/sharing file yang benar (share sheet Android).
+
+**Task 13 [MEDIUM]: Input transaksi manual** — `api.createTransaction` adalah dead code; satu-satunya cara tambah transaksi di HP adalah via AI chat. Tambahkan form tambah transaksi manual.
+
+**Task 14 [MEDIUM]: Halaman Accounts bisa tambah/hapus akun** — backend endpoint ada tapi tidak dipanggil dari HP.
+
+**Task 15 [MEDIUM]: Toggle notifikasi push & tombol mic** — toggle push saat ini placebo (tidak di-persist); tombol mic diam tanpa feedback jika speech recognition tidak tersedia. Beri feedback yang benar.
+
+**Task 16 [LOW]: Split bill & health score** — hasil kalkulator split bill tidak tersimpan (putuskan: simpan atau tandai jelas sebagai kalkulator); health score card yang hilang diam-diam saat error diberi penjelasan.
 
 ---
 
