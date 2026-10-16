@@ -1,13 +1,8 @@
-import { Badge, Skeleton } from '@cuan/ui';
-import { ArrowDownLeft, ArrowUpRight, Hash, Info, Scale } from 'lucide-react';
+import { Badge, Card, CardContent, CardHeader, CardTitle, Skeleton } from '@cuan/ui';
+import { ArrowDownRight, ArrowUpLeft, Hash, Info, Scale } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { NumberTicker } from '@/components/magicui/number-ticker';
 import type { ActivitySummaryMetrics } from '../types';
-
-const currencyFormatter = new Intl.NumberFormat('id-ID', {
-  style: 'currency',
-  currency: 'IDR',
-  minimumFractionDigits: 0,
-});
 
 type Props = {
   metrics: ActivitySummaryMetrics;
@@ -62,7 +57,7 @@ export function ActivitySummaryBar({ metrics, isLoading }: Props) {
       label: isFiltered
         ? t('transactions.summaryFilteredCount', 'Matching Records')
         : t('transactions.summaryTotalCount', 'Total Records'),
-      value: metrics.totalCount.toLocaleString(),
+      value: <span className="tabular-nums">{metrics.totalCount.toLocaleString('id-ID')}</span>,
       subtext: isFiltered
         ? t('transactions.subtextFilteredRecords', 'In active filter')
         : t('transactions.subtextAllTimeRecords', 'All-time total'),
@@ -74,11 +69,11 @@ export function ActivitySummaryBar({ metrics, isLoading }: Props) {
       label: isFiltered
         ? t('transactions.summaryFilteredIncome', 'Filtered Income')
         : t('transactions.summaryAllTimeIncome', 'All-Time Income'),
-      value: currencyFormatter.format(metrics.totalIncome),
+      value: <NumberTicker value={Math.round(metrics.totalIncome)} prefix="Rp" />,
       subtext: isFiltered
         ? t('transactions.subtextFilteredIncome', 'Total inflow in filter')
         : t('transactions.subtextAllTimeIncome', 'All-time inflow'),
-      icon: ArrowDownLeft,
+      icon: ArrowUpLeft,
       iconColor: 'text-success',
       bgColor: 'bg-success/10',
     },
@@ -86,11 +81,11 @@ export function ActivitySummaryBar({ metrics, isLoading }: Props) {
       label: isFiltered
         ? t('transactions.summaryFilteredExpense', 'Filtered Expenses')
         : t('transactions.summaryAllTimeExpense', 'All-Time Expenses'),
-      value: currencyFormatter.format(metrics.totalExpense),
+      value: <NumberTicker value={Math.round(metrics.totalExpense)} prefix="Rp" />,
       subtext: isFiltered
         ? t('transactions.subtextFilteredExpense', 'Total outflow in filter')
         : t('transactions.subtextAllTimeExpense', 'All-time outflow'),
-      icon: ArrowUpRight,
+      icon: ArrowDownRight,
       iconColor: 'text-destructive',
       bgColor: 'bg-destructive/10',
     },
@@ -98,7 +93,12 @@ export function ActivitySummaryBar({ metrics, isLoading }: Props) {
       label: isFiltered
         ? t('transactions.summaryFilteredNet', 'Filtered Net Flow')
         : t('transactions.summaryAllTimeNet', 'Net Balance'),
-      value: `${isNetPositive ? '+' : ''}${currencyFormatter.format(metrics.netCashflow)}`,
+      value: (
+        <NumberTicker
+          value={Math.abs(Math.round(metrics.netCashflow))}
+          prefix={isNetPositive ? '+Rp' : '-Rp'}
+        />
+      ),
       subtext: isFiltered
         ? t('transactions.subtextFilteredNet', 'Income - Expenses')
         : t('transactions.subtextAllTimeNet', 'Net cumulative flow'),
@@ -113,7 +113,7 @@ export function ActivitySummaryBar({ metrics, isLoading }: Props) {
       {/* Scope / Clarification Header */}
       <div className="flex flex-wrap items-center justify-between gap-2 px-0.5">
         <div className="flex items-center gap-2">
-          <span className="text-xs font-semibold text-foreground tracking-tight">
+          <span className="label-caps text-foreground">
             {t('transactions.summaryOverviewTitle', 'Financial Summary')}
           </span>
           <Badge
@@ -127,7 +127,7 @@ export function ActivitySummaryBar({ metrics, isLoading }: Props) {
             {scopeBadge}
           </Badge>
         </div>
-        <span className="text-[11px] text-muted-foreground flex items-center gap-1">
+        <span className="text-xs text-muted-foreground flex items-center gap-1">
           <Info size={12} className="shrink-0" />
           <span>{scopeDescription}</span>
         </span>
@@ -138,27 +138,26 @@ export function ActivitySummaryBar({ metrics, isLoading }: Props) {
         {cards.map(card => {
           const Icon = card.icon;
           return (
-            <div
-              key={card.label}
-              className="flex flex-col justify-between p-3.5 sm:p-4 rounded-xl bg-card border border-border shadow-xs transition-colors hover:border-border-strong/60"
-            >
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-xs font-medium text-muted-foreground truncate">
+            <Card key={card.label} className="shadow-xs">
+              <CardHeader className="flex flex-row items-center justify-between pb-2 space-y-0">
+                <CardTitle className="label-caps text-muted-foreground truncate">
                   {card.label}
-                </span>
+                </CardTitle>
                 <div
                   className={`flex h-7 w-7 items-center justify-center rounded-lg ${card.bgColor} ${card.iconColor} shrink-0`}
                 >
                   <Icon size={15} strokeWidth={2.2} />
                 </div>
-              </div>
-              <div className="mt-2.5 flex flex-col gap-0.5">
-                <span className="text-base sm:text-lg font-semibold tracking-tight text-foreground data-mono truncate block">
+              </CardHeader>
+              <CardContent>
+                <div className="mt-1.5 tabular-nums tracking-tight text-foreground text-lg sm:text-2xl font-semibold truncate">
                   {card.value}
-                </span>
-                <span className="text-[10px] text-muted-foreground truncate">{card.subtext}</span>
-              </div>
-            </div>
+                </div>
+                <p className="text-xs text-muted-foreground mt-2 leading-relaxed truncate">
+                  {card.subtext}
+                </p>
+              </CardContent>
+            </Card>
           );
         })}
       </div>

@@ -90,10 +90,7 @@ export function CreateTransactionForm({ onSuccess, onCancel, defaultAccountId }:
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-5 gap-y-4">
         <div className="flex flex-col gap-2 sm:col-span-2">
-          <label
-            htmlFor="tx-description"
-            className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider"
-          >
+          <label htmlFor="tx-description" className="label-caps text-muted-foreground">
             {t('common.description')}
           </label>
           <Input
@@ -107,10 +104,7 @@ export function CreateTransactionForm({ onSuccess, onCancel, defaultAccountId }:
         </div>
 
         <div className="flex flex-col gap-2">
-          <label
-            htmlFor="tx-amount"
-            className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider"
-          >
+          <label htmlFor="tx-amount" className="label-caps text-muted-foreground">
             {t('common.amount')}
           </label>
           <div className="relative">
@@ -125,26 +119,20 @@ export function CreateTransactionForm({ onSuccess, onCancel, defaultAccountId }:
               placeholder="50000"
               value={amount}
               onChange={e => setAmount(e.target.value)}
-              className="pl-9 h-10 font-mono text-sm"
+              className="pl-9 h-10 data-mono text-sm"
             />
           </div>
         </div>
 
         <div className="flex flex-col gap-2">
-          <label
-            htmlFor="tx-date"
-            className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider"
-          >
+          <label htmlFor="tx-date" className="label-caps text-muted-foreground">
             {t('common.date')}
           </label>
           <DatePicker value={date} onChange={setDate} placeholder={t('common.date')} />
         </div>
 
         <div className="flex flex-col gap-2">
-          <label
-            htmlFor="tx-account"
-            className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider"
-          >
+          <label htmlFor="tx-account" className="label-caps text-muted-foreground">
             {t('common.account')}
           </label>
           {!hasAccounts ? (
@@ -180,10 +168,7 @@ export function CreateTransactionForm({ onSuccess, onCancel, defaultAccountId }:
         </div>
 
         <div className="flex flex-col gap-2">
-          <label
-            htmlFor="tx-category"
-            className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider"
-          >
+          <label htmlFor="tx-category" className="label-caps text-muted-foreground">
             {t('common.category')}
           </label>
           <select

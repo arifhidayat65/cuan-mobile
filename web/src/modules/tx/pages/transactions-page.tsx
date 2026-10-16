@@ -3,6 +3,7 @@ import { useNavigate, useSearch } from '@tanstack/react-router';
 import { Plus } from 'lucide-react';
 import { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { BlurFade } from '@/components/magicui/blur-fade';
 import { useGetAccountListQuery } from '@/modules/account/hooks/use-get-account-list-query';
 import { useGetCategoriesQuery } from '@/modules/profile/hooks/use-get-categories-query';
 import { ActivityFilterChips } from '../components/activity-filter-chips';
@@ -186,72 +187,78 @@ export function TransactionsPage({ accountId }: { accountId?: string }) {
         )}
 
         {/* Financial Summary Bar */}
-        <ActivitySummaryBar metrics={metrics} isLoading={isLoading} />
+        <BlurFade delay={0.05} offset={6} blur="4px">
+          <ActivitySummaryBar metrics={metrics} isLoading={isLoading} />
+        </BlurFade>
 
         {/* Filter Controls & Search */}
-        <div className="flex flex-col gap-2">
-          <ActivityFiltersToolbar
-            filters={effectiveFilters}
-            onFilterChange={handleFilterChange}
-            onResetFilters={handleResetFilters}
-            categories={categories}
-            accounts={accounts}
-            scopedAccountId={accountId}
-          />
+        <BlurFade delay={0.11} offset={6} blur="4px">
+          <div className="flex flex-col gap-2">
+            <ActivityFiltersToolbar
+              filters={effectiveFilters}
+              onFilterChange={handleFilterChange}
+              onResetFilters={handleResetFilters}
+              categories={categories}
+              accounts={accounts}
+              scopedAccountId={accountId}
+            />
 
-          {/* Active Filter Badges */}
-          <ActivityFilterChips
-            filters={effectiveFilters}
-            onFilterChange={handleFilterChange}
-            onResetFilters={handleResetFilters}
-            categories={categories}
-            accounts={accounts}
-            scopedAccountId={accountId}
-          />
-        </div>
-
-        {/* Content Region */}
-        {isLoading ? (
-          <div className="rounded-xl border border-border bg-card shadow-xs overflow-hidden">
-            <TransactionListSkeleton />
-          </div>
-        ) : isError ? (
-          <div
-            role="alert"
-            className="flex flex-col items-center justify-center gap-3 rounded-xl border border-destructive/20 bg-destructive/10 p-6 text-sm text-destructive"
-          >
-            <p>{error instanceof Error ? error.message : 'Failed to load transactions.'}</p>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => refetch()}
-              className="cursor-pointer"
-            >
-              {t('common.retry', 'Retry')}
-            </Button>
-          </div>
-        ) : transactions.length === 0 ? (
-          <TransactionEmptyState
-            isFiltered={isFiltered}
-            onResetFilters={handleResetFilters}
-            onAddTransaction={() => setIsCreating(true)}
-          />
-        ) : (
-          <div className="flex flex-col gap-6">
-            <ActivityListView transactions={transactions} />
-
-            {/* Pagination Controls */}
-            <ActivityPagination
-              currentPage={meta.page}
-              totalPages={meta.totalPages}
-              totalItems={meta.total}
-              pageSize={meta.limit}
-              onPageChange={page => handleFilterChange({ page })}
-              onPageSizeChange={size => handleFilterChange({ limit: size, page: 1 })}
+            {/* Active Filter Badges */}
+            <ActivityFilterChips
+              filters={effectiveFilters}
+              onFilterChange={handleFilterChange}
+              onResetFilters={handleResetFilters}
+              categories={categories}
+              accounts={accounts}
+              scopedAccountId={accountId}
             />
           </div>
-        )}
+        </BlurFade>
+
+        {/* Content Region */}
+        <BlurFade delay={0.17} offset={6} blur="4px">
+          {isLoading ? (
+            <div className="rounded-xl border border-border bg-card shadow-xs overflow-hidden">
+              <TransactionListSkeleton />
+            </div>
+          ) : isError ? (
+            <div
+              role="alert"
+              className="flex flex-col items-center justify-center gap-3 rounded-xl border border-destructive/20 bg-destructive/10 p-6 text-sm text-destructive"
+            >
+              <p>{error instanceof Error ? error.message : 'Failed to load transactions.'}</p>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => refetch()}
+                className="cursor-pointer"
+              >
+                {t('common.retry', 'Retry')}
+              </Button>
+            </div>
+          ) : transactions.length === 0 ? (
+            <TransactionEmptyState
+              isFiltered={isFiltered}
+              onResetFilters={handleResetFilters}
+              onAddTransaction={() => setIsCreating(true)}
+            />
+          ) : (
+            <div className="flex flex-col gap-6">
+              <ActivityListView transactions={transactions} />
+
+              {/* Pagination Controls */}
+              <ActivityPagination
+                currentPage={meta.page}
+                totalPages={meta.totalPages}
+                totalItems={meta.total}
+                pageSize={meta.limit}
+                onPageChange={page => handleFilterChange({ page })}
+                onPageSizeChange={size => handleFilterChange({ limit: size, page: 1 })}
+              />
+            </div>
+          )}
+        </BlurFade>
       </div>
     </div>
   );

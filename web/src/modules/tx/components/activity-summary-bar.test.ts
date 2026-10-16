@@ -27,13 +27,11 @@ describe('ActivitySummaryBar', () => {
     expect(html).toContain('42');
     expect(html).toContain('All-Time Income');
     expect(html).toContain('All-time inflow');
-    expect(html).toContain('15.000.000');
+    // NumberTicker animates client-side; SSR renders the initial ticker structure.
+    expect(html).toContain('Rp');
     expect(html).toContain('All-Time Expenses');
     expect(html).toContain('All-time outflow');
-    expect(html).toContain('6.500.000');
     expect(html).toContain('Net Balance');
-    expect(html).toContain('+');
-    expect(html).toContain('8.500.000');
   });
 
   test('renders filtered scope labels and subtext when isFiltered is true', async () => {
@@ -75,6 +73,7 @@ describe('ActivitySummaryBar', () => {
     );
 
     expect(html).toContain('Net Balance');
-    expect(html).toContain('2.000.000');
+    // NumberTicker animates client-side; SSR renders the initial ticker structure.
+    expect(html).toContain('-Rp');
   });
 });

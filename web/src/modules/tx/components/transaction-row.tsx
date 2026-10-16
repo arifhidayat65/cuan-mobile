@@ -123,7 +123,7 @@ export function TransactionRow({ transaction: tx }: Props) {
             type="number"
             value={amount}
             onChange={e => setAmount(e.target.value)}
-            className="h-8 text-sm w-full font-mono"
+            className="h-8 text-sm w-full data-mono"
             placeholder={t('common.amount')}
           />
         </div>
@@ -190,7 +190,7 @@ export function TransactionRow({ transaction: tx }: Props) {
           </div>
         </div>
         <div className="flex items-center gap-3 shrink-0">
-          <div className="font-mono text-sm font-medium">
+          <div className="data-mono text-sm font-medium">
             <TransactionAmount amount={tx.amount} type={tx.type} />
           </div>
           <button

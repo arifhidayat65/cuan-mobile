@@ -1,10 +1,9 @@
-import { Badge, Button, Input } from '@cuan/ui';
+import { Badge, Button, Card, Input } from '@cuan/ui';
 import { Link } from '@tanstack/react-router';
 import { Check, Edit2, Wallet, X } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ConfirmModal } from '@/components/confirm-modal';
-import { Card } from '@cuan/ui';
 import { useDeleteAccountMutation } from '../hooks/use-delete-account-mutation';
 import { useUpdateAccountMutation } from '../hooks/use-update-account-mutation';
 import type { FinancialAccount } from '../types';
@@ -111,9 +110,7 @@ export function AccountCard({ account, isOnlyAccount = false }: AccountCardProps
                 ) : (
                   <div className="flex flex-col min-w-0 flex-1">
                     <div className="flex items-center gap-2">
-                      <span className="text-base font-semibold text-foreground truncate">
-                        {account.name}
-                      </span>
+                      <span className="title-lg text-foreground truncate">{account.name}</span>
                       <button
                         type="button"
                         onClick={() => setIsEditing(true)}
@@ -147,7 +144,7 @@ export function AccountCard({ account, isOnlyAccount = false }: AccountCardProps
               </div>
             </div>
 
-            <div className="font-mono text-2xl font-bold text-foreground tracking-tight mb-6">
+            <div className="data-mono text-2xl font-bold text-foreground tracking-tight mb-6">
               {formatted}
             </div>
           </div>

@@ -1,6 +1,7 @@
 import { Button, Input } from '@cuan/ui';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { BlurFade } from '@/components/magicui/blur-fade';
 import { AccountCard } from '../components/account-card';
 import { AccountEmptyState } from '../components/account-empty-state';
 import { AccountListSkeleton } from '../components/account-list-skeleton';
@@ -102,12 +103,10 @@ export function AccountsPage() {
 
         {!isLoading && !isError && accounts.length > 0 && (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-            {accounts.map(account => (
-              <AccountCard
-                key={account.id}
-                account={account}
-                isOnlyAccount={accounts.length === 1}
-              />
+            {accounts.map((account, i) => (
+              <BlurFade key={account.id} delay={0.05 + i * 0.06} offset={6} blur="4px">
+                <AccountCard account={account} isOnlyAccount={accounts.length === 1} />
+              </BlurFade>
             ))}
           </div>
         )}

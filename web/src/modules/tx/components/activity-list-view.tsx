@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import type { Transaction } from '../types';
 import { TransactionRow } from './transaction-row';
 
@@ -30,6 +31,7 @@ type Props = {
 };
 
 export function ActivityListView({ transactions }: Props) {
+  const { t } = useTranslation();
   // Group transactions by date
   const grouped = transactions.reduce(
     (acc, tx) => {
@@ -44,16 +46,14 @@ export function ActivityListView({ transactions }: Props) {
   const groupedKeys = Object.keys(grouped);
 
   return (
-    <div className="flex flex-col gap-6" role="feed" aria-label="Transaction activity timeline">
+    <div className="flex flex-col gap-6" role="feed" aria-label={t('a11y.transactionTimeline')}>
       {groupedKeys.map(dateKey => {
         const groupItems = grouped[dateKey];
         return (
           <div key={dateKey} className="flex flex-col gap-2.5">
             <div className="flex items-center justify-between px-1">
-              <h3 className="label-caps text-muted-foreground text-xs font-semibold tracking-wider uppercase">
-                {dateKey}
-              </h3>
-              <span className="text-[11px] text-muted-foreground font-medium">
+              <h3 className="label-caps text-muted-foreground">{dateKey}</h3>
+              <span className="text-xs text-muted-foreground font-medium">
                 {groupItems.length} {groupItems.length === 1 ? 'record' : 'records'}
               </span>
             </div>
