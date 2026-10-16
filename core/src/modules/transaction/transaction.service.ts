@@ -4,6 +4,7 @@ import { db, financialAccounts, transactions } from '@/db';
 import { BadRequestError, InternalServerError, NotFoundError } from '@/lib/error';
 import { logger } from '@/lib/logger';
 import { metrics } from '@/lib/metrics';
+import { stripHtmlTags } from '@/lib/sanitize';
 import type { Transaction } from './transaction.schema';
 import type {
   FormattedTransaction,
@@ -193,7 +194,7 @@ export class TransactionService {
         amount: data.amount.toString(),
         currency: data.currency,
         categoryId: data.categoryId,
-        description: data.description ?? '',
+        description: data.description ? stripHtmlTags(data.description) : '',
         date: data.date,
         accountId: data.accountId || null,
       })
@@ -300,7 +301,7 @@ export class TransactionService {
 
     const updateValues: Record<string, unknown> = { updatedAt: new Date() };
     if (data.amount !== undefined) updateValues.amount = newAmount.toString();
-    if (data.description !== undefined) updateValues.description = data.description;
+    if (data.description !== undefined) updateValues.description = stripHtmlTags(data.description);
     if (data.categoryId !== undefined) updateValues.categoryId = Number(data.categoryId);
     if (parsedDate !== undefined) updateValues.date = parsedDate;
     if (data.type !== undefined) updateValues.type = data.type;
