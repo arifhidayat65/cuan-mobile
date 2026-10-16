@@ -140,8 +140,38 @@ describe('Financial Accounts API', () => {
     expect(bcaAccount?.isDefault).toBe(false);
   });
 
-  it('prevents deleting the default account', async () => {
+  it('prevents deleting the default account when other accounts exist', async () => {
     const cookies = await getAuthCookies(`fa-del-default-${Date.now()}@example.com`);
+
+    const res = await app.handle(
+      new Request('http://localhost/api/financial-accounts', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Cookie: cookies },
+        body: JSON.stringify({ name: 'Cash', type: 'cash' }),
+      }),
+    );
+    const acct = ((await res.json()) as unknown as { data: { id: string } }).data;
+
+    // Second account, so the default is no longer the only one
+    await app.handle(
+      new Request('http://localhost/api/financial-accounts', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Cookie: cookies },
+        body: JSON.stringify({ name: 'Bank', type: 'bank' }),
+      }),
+    );
+
+    const delRes = await app.handle(
+      new Request(`http://localhost/api/financial-accounts/${acct.id}`, {
+        method: 'DELETE',
+        headers: { Cookie: cookies },
+      }),
+    );
+    expect(delRes.status).toBe(400);
+  });
+
+  it('allows deleting the default account when it is the only account', async () => {
+    const cookies = await getAuthCookies(`fa-del-only-${Date.now()}@example.com`);
 
     const res = await app.handle(
       new Request('http://localhost/api/financial-accounts', {
@@ -158,7 +188,16 @@ describe('Financial Accounts API', () => {
         headers: { Cookie: cookies },
       }),
     );
-    expect(delRes.status).toBe(400);
+    expect(delRes.status).toBe(204);
+
+    // Account list should now be empty
+    const listRes = await app.handle(
+      new Request('http://localhost/api/financial-accounts', {
+        headers: { Cookie: cookies },
+      }),
+    );
+    const list = ((await listRes.json()) as unknown as { data: unknown[] }).data;
+    expect(list).toHaveLength(0);
   });
 
   it('prevents duplicate account names', async () => {

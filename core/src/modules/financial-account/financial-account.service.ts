@@ -140,9 +140,17 @@ export class FinancialAccountService {
       throw new NotFoundError('Account not found');
     }
     if (existing.isDefault) {
-      throw new BadRequestError(
-        'Cannot delete the default account. Set another account as default first.',
-      );
+      // The default account can only be deleted when it is the user's last
+      // remaining account. Otherwise the user must pick another default first.
+      const sibling = await db.query.financialAccounts.findFirst({
+        where: (a, { eq, and, ne }) => and(eq(a.userId, userId), ne(a.id, id)),
+        columns: { id: true },
+      });
+      if (sibling) {
+        throw new BadRequestError(
+          'Cannot delete the default account. Set another account as default first.',
+        );
+      }
     }
 
     const hasTx = await db.query.transactions.findFirst({
