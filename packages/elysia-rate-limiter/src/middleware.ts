@@ -1,7 +1,11 @@
 import { Elysia } from 'elysia';
 import { getClientIp } from './ip';
 import { MemoryRateLimitStore } from './store';
-import type { RateLimiterOptions, RateLimitTierConfig } from './types';
+import type {
+  RateLimiterOptions,
+  RateLimitRecord,
+  RateLimitTierConfig,
+} from './types';
 
 const FALLBACK_LIMIT: RateLimitTierConfig = {
   max: 60,
@@ -16,7 +20,7 @@ export function createRateLimiter<Tiers extends string = string>(
   const limits = options?.limits;
   const defaultLimit = options?.defaultLimit ?? FALLBACK_LIMIT;
 
-  return new Elysia({ name: 'rate-limiter' }).onRequest(({ request, set }) => {
+  return new Elysia({ name: 'rate-limiter' }).onRequest(async ({ request, set }) => {
     if (request.method === 'OPTIONS') {
       return;
     }
@@ -32,10 +36,17 @@ export function createRateLimiter<Tiers extends string = string>(
 
     const tierConfig: RateLimitTierConfig = limits?.[tier] ?? defaultLimit;
     const key = options?.keyGenerator
-      ? options.keyGenerator(request, tier)
+      ? await options.keyGenerator(request, tier)
       : `${tier}:${getClientIp(request)}`;
 
-    const { count, resetAt } = store.increment(key, tierConfig.windowMs);
+    let record: RateLimitRecord;
+    try {
+      record = await store.increment(key, tierConfig.windowMs);
+    } catch {
+      // Fail open: never take the API down because rate-limit bookkeeping failed.
+      return;
+    }
+    const { count, resetAt } = record;
     const now = Date.now();
     const resetSeconds = Math.max(1, Math.ceil((resetAt - now) / 1000));
     const remaining = Math.max(0, tierConfig.max - count);
@@ -76,10 +87,13 @@ export function createRateLimiter<Tiers extends string = string>(
       const errorMessage = options?.customErrorMessage
         ? options.customErrorMessage(tier, resetSeconds)
         : `Too many requests for ${tier} endpoint. Please try again in ${resetSeconds} seconds.`;
+      const errorTitle = options?.customErrorTitle
+        ? options.customErrorTitle(tier, resetSeconds)
+        : 'Too Many Requests';
 
       return new Response(
         JSON.stringify({
-          error: 'Too Many Requests',
+          error: errorTitle,
           code: 'RATE_LIMIT_EXCEEDED',
           message: errorMessage,
           details: {

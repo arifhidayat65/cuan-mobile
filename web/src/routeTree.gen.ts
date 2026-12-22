@@ -10,10 +10,15 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as TransactionsRouteImport } from './routes/transactions'
+import { Route as SplitBillRouteImport } from './routes/split-bill'
+import { Route as SavingsGoalsRouteImport } from './routes/savings-goals'
 import { Route as RegisterRouteImport } from './routes/register'
+import { Route as RecurringRouteImport } from './routes/recurring'
 import { Route as ProfileRouteImport } from './routes/profile'
 import { Route as LoginRouteImport } from './routes/login'
+import { Route as DebtsRouteImport } from './routes/debts'
 import { Route as ChatRouteImport } from './routes/chat'
+import { Route as BudgetsRouteImport } from './routes/budgets'
 import { Route as AccountsRouteImport } from './routes/accounts'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AccountsIndexRouteImport } from './routes/accounts.index'
@@ -24,9 +29,24 @@ const TransactionsRoute = TransactionsRouteImport.update({
   path: '/transactions',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SplitBillRoute = SplitBillRouteImport.update({
+  id: '/split-bill',
+  path: '/split-bill',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SavingsGoalsRoute = SavingsGoalsRouteImport.update({
+  id: '/savings-goals',
+  path: '/savings-goals',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const RegisterRoute = RegisterRouteImport.update({
   id: '/register',
   path: '/register',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const RecurringRoute = RecurringRouteImport.update({
+  id: '/recurring',
+  path: '/recurring',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ProfileRoute = ProfileRouteImport.update({
@@ -39,9 +59,19 @@ const LoginRoute = LoginRouteImport.update({
   path: '/login',
   getParentRoute: () => rootRouteImport,
 } as any)
+const DebtsRoute = DebtsRouteImport.update({
+  id: '/debts',
+  path: '/debts',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ChatRoute = ChatRouteImport.update({
   id: '/chat',
   path: '/chat',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const BudgetsRoute = BudgetsRouteImport.update({
+  id: '/budgets',
+  path: '/budgets',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AccountsRoute = AccountsRouteImport.update({
@@ -69,20 +99,30 @@ const AccountsAccountIdTransactionsRoute =
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/accounts': typeof AccountsRouteWithChildren
+  '/budgets': typeof BudgetsRoute
   '/chat': typeof ChatRoute
+  '/debts': typeof DebtsRoute
   '/login': typeof LoginRoute
   '/profile': typeof ProfileRoute
+  '/recurring': typeof RecurringRoute
   '/register': typeof RegisterRoute
+  '/savings-goals': typeof SavingsGoalsRoute
+  '/split-bill': typeof SplitBillRoute
   '/transactions': typeof TransactionsRoute
   '/accounts/': typeof AccountsIndexRoute
   '/accounts/$accountId/transactions': typeof AccountsAccountIdTransactionsRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/budgets': typeof BudgetsRoute
   '/chat': typeof ChatRoute
+  '/debts': typeof DebtsRoute
   '/login': typeof LoginRoute
   '/profile': typeof ProfileRoute
+  '/recurring': typeof RecurringRoute
   '/register': typeof RegisterRoute
+  '/savings-goals': typeof SavingsGoalsRoute
+  '/split-bill': typeof SplitBillRoute
   '/transactions': typeof TransactionsRoute
   '/accounts': typeof AccountsIndexRoute
   '/accounts/$accountId/transactions': typeof AccountsAccountIdTransactionsRoute
@@ -91,10 +131,15 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/accounts': typeof AccountsRouteWithChildren
+  '/budgets': typeof BudgetsRoute
   '/chat': typeof ChatRoute
+  '/debts': typeof DebtsRoute
   '/login': typeof LoginRoute
   '/profile': typeof ProfileRoute
+  '/recurring': typeof RecurringRoute
   '/register': typeof RegisterRoute
+  '/savings-goals': typeof SavingsGoalsRoute
+  '/split-bill': typeof SplitBillRoute
   '/transactions': typeof TransactionsRoute
   '/accounts/': typeof AccountsIndexRoute
   '/accounts/$accountId/transactions': typeof AccountsAccountIdTransactionsRoute
@@ -104,20 +149,30 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/accounts'
+    | '/budgets'
     | '/chat'
+    | '/debts'
     | '/login'
     | '/profile'
+    | '/recurring'
     | '/register'
+    | '/savings-goals'
+    | '/split-bill'
     | '/transactions'
     | '/accounts/'
     | '/accounts/$accountId/transactions'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/budgets'
     | '/chat'
+    | '/debts'
     | '/login'
     | '/profile'
+    | '/recurring'
     | '/register'
+    | '/savings-goals'
+    | '/split-bill'
     | '/transactions'
     | '/accounts'
     | '/accounts/$accountId/transactions'
@@ -125,10 +180,15 @@ export interface FileRouteTypes {
     | '__root__'
     | '/'
     | '/accounts'
+    | '/budgets'
     | '/chat'
+    | '/debts'
     | '/login'
     | '/profile'
+    | '/recurring'
     | '/register'
+    | '/savings-goals'
+    | '/split-bill'
     | '/transactions'
     | '/accounts/'
     | '/accounts/$accountId/transactions'
@@ -137,10 +197,15 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AccountsRoute: typeof AccountsRouteWithChildren
+  BudgetsRoute: typeof BudgetsRoute
   ChatRoute: typeof ChatRoute
+  DebtsRoute: typeof DebtsRoute
   LoginRoute: typeof LoginRoute
   ProfileRoute: typeof ProfileRoute
+  RecurringRoute: typeof RecurringRoute
   RegisterRoute: typeof RegisterRoute
+  SavingsGoalsRoute: typeof SavingsGoalsRoute
+  SplitBillRoute: typeof SplitBillRoute
   TransactionsRoute: typeof TransactionsRoute
 }
 
@@ -153,11 +218,32 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof TransactionsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/split-bill': {
+      id: '/split-bill'
+      path: '/split-bill'
+      fullPath: '/split-bill'
+      preLoaderRoute: typeof SplitBillRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/savings-goals': {
+      id: '/savings-goals'
+      path: '/savings-goals'
+      fullPath: '/savings-goals'
+      preLoaderRoute: typeof SavingsGoalsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/register': {
       id: '/register'
       path: '/register'
       fullPath: '/register'
       preLoaderRoute: typeof RegisterRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/recurring': {
+      id: '/recurring'
+      path: '/recurring'
+      fullPath: '/recurring'
+      preLoaderRoute: typeof RecurringRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/profile': {
@@ -174,11 +260,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LoginRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/debts': {
+      id: '/debts'
+      path: '/debts'
+      fullPath: '/debts'
+      preLoaderRoute: typeof DebtsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/chat': {
       id: '/chat'
       path: '/chat'
       fullPath: '/chat'
       preLoaderRoute: typeof ChatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/budgets': {
+      id: '/budgets'
+      path: '/budgets'
+      fullPath: '/budgets'
+      preLoaderRoute: typeof BudgetsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/accounts': {
@@ -229,10 +329,15 @@ const AccountsRouteWithChildren = AccountsRoute._addFileChildren(
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AccountsRoute: AccountsRouteWithChildren,
+  BudgetsRoute: BudgetsRoute,
   ChatRoute: ChatRoute,
+  DebtsRoute: DebtsRoute,
   LoginRoute: LoginRoute,
   ProfileRoute: ProfileRoute,
+  RecurringRoute: RecurringRoute,
   RegisterRoute: RegisterRoute,
+  SavingsGoalsRoute: SavingsGoalsRoute,
+  SplitBillRoute: SplitBillRoute,
   TransactionsRoute: TransactionsRoute,
 }
 export const routeTree = rootRouteImport

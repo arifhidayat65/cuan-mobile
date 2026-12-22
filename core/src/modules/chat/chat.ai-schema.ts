@@ -38,6 +38,8 @@ export const queryFiltersSchema = z.object({
 
 export const manageAccountActionSchema = z.enum(['create_account', 'set_default', 'list_accounts']);
 
+export const manageBudgetActionSchema = z.enum(['set_budget', 'list_budgets', 'check_budget']);
+
 export const transferFundsSchema = z.object({
   sourceAccount: z.string().min(1).describe('Name of the source account where money comes from'),
   destinationAccount: z

@@ -5,6 +5,8 @@ import { useTranslation } from 'react-i18next';
 import { useGetAccountListQuery } from '@/modules/account/hooks/use-get-account-list-query';
 import { useGetCategoriesQuery } from '@/modules/profile/hooks/use-get-categories-query';
 import { useCreateTransactionMutation } from '../hooks/use-create-transaction-mutation';
+import type { ReceiptScanDraft } from '../utils/receipt-scan';
+import { ReceiptScanInput } from './receipt-scan-input';
 
 type Props = {
   onSuccess: () => void;
@@ -29,6 +31,20 @@ export function CreateTransactionForm({ onSuccess, onCancel, defaultAccountId }:
   const accounts = accountsData?.data ?? [];
   const categories = categoriesData?.data ?? [];
   const hasAccounts = accounts.length > 0;
+
+  const handleScanDraft = (draft: ReceiptScanDraft) => {
+    setError(null);
+    setType('expense');
+    setDescription(draft.description);
+    setAmount(String(draft.amount));
+    if (draft.categoryId) {
+      setCategoryId(String(draft.categoryId));
+    }
+    const scannedDate = new Date(draft.date);
+    if (!Number.isNaN(scannedDate.getTime())) {
+      setDate(scannedDate);
+    }
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -87,6 +103,8 @@ export function CreateTransactionForm({ onSuccess, onCancel, defaultAccountId }:
           </button>
         </div>
       </div>
+
+      <ReceiptScanInput onDraft={handleScanDraft} />
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-5 gap-y-4">
         <div className="flex flex-col gap-2 sm:col-span-2">

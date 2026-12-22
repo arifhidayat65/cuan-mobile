@@ -25,3 +25,36 @@ export function getLanguageModel(): LanguageModel {
 
   return openai(env.OPENMODEL_MODEL);
 }
+
+/** Free vision-capable model used for receipt scanning when OPENMODEL_VISION_MODEL is unset. */
+export const DEFAULT_VISION_MODEL = 'google/gemma-3-27b-it:free';
+
+export function getVisionModelName(): string {
+  if (env.AI_PROVIDER === 'gemini') {
+    return env.GEMINI_MODEL;
+  }
+  return env.OPENMODEL_VISION_MODEL ?? DEFAULT_VISION_MODEL;
+}
+
+export function getVisionLanguageModel(): LanguageModel {
+  if (env.AI_PROVIDER === 'gemini') {
+    const google = createGoogleGenerativeAI({ apiKey: env.GEMINI_API_KEY });
+    return google(env.GEMINI_MODEL);
+  }
+
+  const modelName = getVisionModelName();
+  const anthropic = createAnthropic({
+    baseURL: env.OPENMODEL_BASE_URL,
+    apiKey: env.OPENMODEL_API_KEY,
+  });
+  const openai = createOpenAI({
+    baseURL: env.OPENMODEL_BASE_URL,
+    apiKey: env.OPENMODEL_API_KEY,
+  });
+
+  if (modelName.includes('deepseek') || modelName.includes('claude')) {
+    return anthropic(modelName);
+  }
+
+  return openai(modelName);
+}

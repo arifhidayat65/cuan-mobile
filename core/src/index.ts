@@ -4,6 +4,7 @@ import { setD1Binding } from './db';
 import { type Env, getValidatedEnv } from './env';
 import { isAllowedOrigin } from './lib/cors';
 import { logger } from './middleware/logger';
+import { recurringService } from './modules/recurring/recurring.service';
 
 type WorkerEnv = Env & { CLOUDFLARE_D1_BINDING_NAME: D1Database };
 function createCorsErrorResponse(
@@ -67,5 +68,54 @@ export default {
         message,
       });
     }
+  },
+
+  /**
+   * Cron trigger — auto-generate due recurring transactions for all users.
+   * Runs daily (see [triggers] crons in wrangler.toml).
+   */
+  scheduled: async (
+    _event: ScheduledEvent,
+    workerEnv: WorkerEnv,
+    ctx: ExecutionContext,
+  ): Promise<void> => {
+    const parsedEnv = getValidatedEnv(workerEnv);
+    if (!parsedEnv.success) {
+      logger.error(
+        { event: 'cron_invalid_environment' },
+        'Skipping scheduled recurring generation',
+      );
+      return;
+    }
+    setD1Binding(workerEnv.CLOUDFLARE_D1_BINDING_NAME);
+
+    ctx.waitUntil(
+      (async () => {
+        try {
+          const userIds = await recurringService.usersWithActiveSchedules();
+          let total = 0;
+          for (const userId of userIds) {
+            try {
+              const { generated } = await recurringService.generateDue(userId);
+              total += generated;
+            } catch (err) {
+              logger.error(
+                { event: 'cron_generate_user_failed', userId, err },
+                'Failed to generate recurring for user',
+              );
+            }
+          }
+          logger.info(
+            { event: 'cron_recurring_done', users: userIds.length, generated: total },
+            'Scheduled recurring generation finished',
+          );
+        } catch (err) {
+          logger.error(
+            { event: 'cron_recurring_failed', err },
+            'Scheduled recurring generation failed',
+          );
+        }
+      })(),
+    );
   },
 };

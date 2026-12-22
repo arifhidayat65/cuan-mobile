@@ -5,4 +5,5 @@ export const securityHeaders = new Elysia({ name: 'security-headers' }).onReques
   set.headers['X-Frame-Options'] = 'DENY';
   set.headers['Referrer-Policy'] = 'strict-origin-when-cross-origin';
   set.headers['Strict-Transport-Security'] = 'max-age=31536000; includeSubDomains';
+  set.headers['Content-Security-Policy'] = "default-src 'self'; script-src 'self'; object-src 'none'; base-uri 'self'";
 });

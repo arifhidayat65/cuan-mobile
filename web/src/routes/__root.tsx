@@ -1,6 +1,21 @@
 import { createRootRoute, Link, Outlet } from '@tanstack/react-router';
-import { Bot, History, LayoutDashboard, Moon, Sun, User, Wallet } from 'lucide-react';
-import { lazy } from 'react';
+import {
+  Bot,
+  HandCoins,
+  History,
+  LayoutDashboard,
+  LayoutGrid,
+  Moon,
+  PiggyBank,
+  Receipt,
+  Repeat,
+  Sun,
+  Target,
+  User,
+  Wallet,
+  X,
+} from 'lucide-react';
+import { lazy, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Footer } from '@/components/footer';
 import { NotFound } from '@/components/not-found';
@@ -24,6 +39,7 @@ export const Route = createRootRoute({
     const showNav = !!session;
     const { resolvedTheme, setTheme } = useTheme();
     const { t } = useTranslation();
+    const [moreOpen, setMoreOpen] = useState(false);
 
     const navItems: {
       to: string;
@@ -39,11 +55,32 @@ export const Route = createRootRoute({
       { to: '/transactions', icon: History, label: t('nav.activity') },
       { to: '/chat', icon: Bot, label: t('nav.assistant'), isPrimary: true },
       { to: '/accounts', icon: Wallet, label: t('nav.accounts') },
+      { to: '/budgets', icon: PiggyBank, label: t('nav.budgets') },
+      { to: '/recurring', icon: Repeat, label: t('nav.recurring') },
+      { to: '/savings-goals', icon: Target, label: t('nav.savingsGoals') },
+      { to: '/debts', icon: HandCoins, label: t('nav.debts') },
+      { to: '/split-bill', icon: Receipt, label: t('nav.splitBill') },
       { to: '/profile', icon: User, label: t('nav.profile') },
     ];
 
+    // Mobile: 5 items max (Dashboard, Activity, AI center, Budgets, More)
+    const mobilePrimary = [
+      navItems[0], // Dashboard
+      navItems[1], // Activity
+      navItems[2], // AI (primary)
+      navItems[4], // Budgets
+    ];
+    const mobileMore = [
+      navItems[3], // Accounts
+      navItems[5], // Recurring
+      navItems[6], // Savings Goals
+      navItems[7], // Debts
+      navItems[8], // Split Bill
+      navItems[9], // Profile
+    ];
+
     return (
-      <div className="flex flex-col lg:flex-row h-dvh overflow-hidden bg-background text-foreground grain lg:p-2 lg:gap-2">
+      <div className="flex flex-col lg:flex-row h-dvh overflow-hidden bg-background text-foreground lg:p-2 lg:gap-2">
         <a href="#main-content" className="skip-link">
           {t('common.skipToContent')}
         </a>
@@ -59,7 +96,7 @@ export const Route = createRootRoute({
                 Cuan
               </span>
             </div>
-            <nav aria-label="Main" className="flex-1 px-3 py-2 flex flex-col gap-1.5">
+            <nav aria-label={t('a11y.mainNav')} className="flex-1 px-3 py-2 flex flex-col gap-1.5">
               {navItems.map(({ to, icon: Icon, label }) => (
                 <Link
                   key={to}
@@ -110,42 +147,187 @@ export const Route = createRootRoute({
 
           {showNav && <Footer />}
 
-          {/* Mobile bottom nav - Floating Dock */}
+          {/* Mobile bottom nav - Floating Dock (5 items max) */}
           {showNav && (
-            <div className="lg:hidden fixed bottom-6 left-0 right-0 z-50 flex justify-center pointer-events-none px-4">
-              <nav
-                aria-label="Mobile"
-                className="pointer-events-auto bg-card/95 backdrop-blur-2xl border border-border shadow-2xl flex justify-between items-center px-2 py-2 rounded-full w-full max-w-[400px] relative card-inner-highlight"
-              >
-                {navItems.map(({ to, icon: Icon, label, isPrimary }) => (
-                  <Link
-                    key={to}
-                    to={to}
-                    className={`flex flex-col items-center justify-center p-2 transition-all active:scale-95 flex-1 relative min-w-0 rounded-full ${
-                      isPrimary
-                        ? 'text-primary-foreground -mt-5 bg-primary shadow-lg shadow-primary/30 h-14 w-14 flex-none'
-                        : 'text-muted-foreground hover:text-foreground'
-                    }`}
-                  >
-                    {({ isActive }) => (
-                      <>
-                        {isActive && !isPrimary && (
-                          <div className="absolute inset-0 bg-primary/10 rounded-full z-0" />
+            <>
+              <div className="lg:hidden fixed bottom-6 left-0 right-0 z-50 flex justify-center pointer-events-none px-4">
+                <nav
+                  aria-label={t('a11y.mobileNav')}
+                  className="pointer-events-auto bg-card/95 backdrop-blur-2xl border border-border shadow-2xl flex justify-between items-center px-3 py-2 rounded-full w-full max-w-[340px] relative card-inner-highlight"
+                >
+                  {mobilePrimary.slice(0, 2).map(({ to, icon: Icon, label }) => (
+                    <Link
+                      key={to}
+                      to={to}
+                      className="flex flex-col items-center justify-center px-2 pt-2 pb-1.5 transition-all active:scale-95 flex-1 relative min-w-0 rounded-2xl text-muted-foreground hover:text-foreground"
+                    >
+                      {({ isActive }) => (
+                        <>
+                          {isActive && (
+                            <div className="absolute inset-0 bg-primary/10 rounded-2xl z-0" />
+                          )}
+                          <Icon
+                            size={22}
+                            strokeWidth={2}
+                            className={`relative z-10 transition-transform ${
+                              isActive ? 'text-primary scale-110' : ''
+                            }`}
+                          />
+                          <span
+                            className={`relative z-10 text-[10px] font-medium mt-0.5 leading-none ${
+                              isActive ? 'text-primary' : ''
+                            }`}
+                          >
+                            {label}
+                          </span>
+                        </>
+                      )}
+                    </Link>
+                  ))}
+
+                  {/* AI Center Button — context-aware: protrudes as shortcut when
+                      inactive, sits flush as regular tab when active */}
+                  {(() => {
+                    const ai = mobilePrimary[2];
+                    const Icon = ai.icon;
+                    return (
+                      <Link
+                        key={ai.to}
+                        to={ai.to}
+                        aria-label={ai.label}
+                        className="flex flex-col items-center justify-center transition-all active:scale-95 flex-none text-primary-foreground"
+                      >
+                        {({ isActive }) => (
+                          <>
+                            <span
+                              className={`flex items-center justify-center rounded-full transition-all ${
+                                isActive
+                                  ? 'h-12 w-12 bg-primary/15 text-primary'
+                                  : '-mt-7 h-14 w-14 bg-primary text-primary-foreground shadow-lg shadow-primary/30'
+                              }`}
+                            >
+                              <Icon
+                                size={isActive ? 22 : 24}
+                                strokeWidth={2.5}
+                              />
+                            </span>
+                            <span
+                              className={`text-[10px] font-medium mt-0.5 leading-none ${
+                                isActive ? 'text-primary' : 'text-muted-foreground'
+                              }`}
+                            >
+                              {ai.label}
+                            </span>
+                          </>
                         )}
-                        <Icon
-                          size={isPrimary ? 24 : 20}
-                          strokeWidth={isPrimary ? 2.5 : 2}
-                          className={`relative z-10 transition-transform ${
-                            isActive && !isPrimary ? 'text-primary scale-110' : ''
-                          } ${isPrimary && isActive ? 'scale-110' : ''}`}
-                        />
-                        <span className="sr-only">{label}</span>
-                      </>
-                    )}
-                  </Link>
-                ))}
-              </nav>
-            </div>
+                      </Link>
+                    );
+                  })()}
+
+                  {mobilePrimary.slice(3).map(({ to, icon: Icon, label }) => (
+                    <Link
+                      key={to}
+                      to={to}
+                      className="flex flex-col items-center justify-center px-2 pt-2 pb-1.5 transition-all active:scale-95 flex-1 relative min-w-0 rounded-2xl text-muted-foreground hover:text-foreground"
+                    >
+                      {({ isActive }) => (
+                        <>
+                          {isActive && (
+                            <div className="absolute inset-0 bg-primary/10 rounded-2xl z-0" />
+                          )}
+                          <Icon
+                            size={22}
+                            strokeWidth={2}
+                            className={`relative z-10 transition-transform ${
+                              isActive ? 'text-primary scale-110' : ''
+                            }`}
+                          />
+                          <span
+                            className={`relative z-10 text-[10px] font-medium mt-0.5 leading-none ${
+                              isActive ? 'text-primary' : ''
+                            }`}
+                          >
+                            {label}
+                          </span>
+                        </>
+                      )}
+                    </Link>
+                  ))}
+
+                  {/* More button */}
+                  <button
+                    type="button"
+                    onClick={() => setMoreOpen(true)}
+                    aria-label={t('nav.more')}
+                    className="flex flex-col items-center justify-center px-2 pt-2 pb-1.5 transition-all active:scale-95 flex-1 relative min-w-0 rounded-2xl text-muted-foreground hover:text-foreground"
+                  >
+                    <LayoutGrid size={22} strokeWidth={2} className="relative z-10" />
+                    <span className="relative z-10 text-[10px] font-medium mt-0.5 leading-none">
+                      {t('nav.more')}
+                    </span>
+                  </button>
+                </nav>
+              </div>
+
+              {/* More sheet */}
+              {moreOpen && (
+                <div
+                  className="lg:hidden fixed inset-0 z-[60] flex items-end justify-center"
+                  role="dialog"
+                  aria-modal="true"
+                  aria-label={t('nav.more')}
+                >
+                  <button
+                    type="button"
+                    aria-label={t('common.close')}
+                    onClick={() => setMoreOpen(false)}
+                    className="absolute inset-0 bg-black/50 backdrop-blur-sm"
+                  />
+                  <div className="relative w-full max-w-md bg-card border-t border-x border-border rounded-t-3xl p-6 pb-10 shadow-2xl">
+                    <div className="flex items-center justify-between mb-5">
+                      <h2 className="font-serif text-lg font-semibold text-foreground">
+                        {t('nav.more')}
+                      </h2>
+                      <button
+                        type="button"
+                        onClick={() => setMoreOpen(false)}
+                        aria-label={t('common.close')}
+                        className="p-2 rounded-full text-muted-foreground hover:text-foreground hover:bg-muted"
+                      >
+                        <X size={20} />
+                      </button>
+                    </div>
+                    <div className="grid grid-cols-3 gap-3">
+                      {mobileMore.map(({ to, icon: Icon, label }) => (
+                        <Link
+                          key={to}
+                          to={to}
+                          onClick={() => setMoreOpen(false)}
+                          className="flex flex-col items-center gap-2 p-4 rounded-2xl border border-border bg-muted/30 text-muted-foreground hover:text-foreground hover:border-primary/40 hover:bg-primary/5 transition-all active:scale-95"
+                        >
+                          {({ isActive }) => (
+                            <>
+                              <Icon
+                                size={24}
+                                strokeWidth={1.8}
+                                className={isActive ? 'text-primary' : ''}
+                              />
+                              <span
+                                className={`text-xs font-medium text-center leading-tight ${
+                                  isActive ? 'text-primary' : ''
+                                }`}
+                              >
+                                {label}
+                              </span>
+                            </>
+                          )}
+                        </Link>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              )}
+            </>
           )}
         </div>
 

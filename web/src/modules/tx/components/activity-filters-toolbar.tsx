@@ -5,6 +5,7 @@ import {
   Calendar,
   ChevronDown,
   ChevronUp,
+  Download,
   Filter,
   RotateCcw,
   Search,
@@ -13,6 +14,7 @@ import {
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { API_BASE_URL } from '@/core/http';
 import type { Category } from '@/modules/profile/hooks/use-get-categories-query';
 import type { DatePreset, TransactionFilterParams } from '../types';
 import { getDateRangeForPreset } from '../utils/date-presets';
@@ -43,6 +45,31 @@ export function ActivityFiltersToolbar({
   const { t } = useTranslation();
   const [searchInput, setSearchInput] = useState(filters.search ?? '');
   const [isAdvancedOpen, setIsAdvancedOpen] = useState(false);
+  const [isExporting, setIsExporting] = useState(false);
+
+  const handleExportCsv = async () => {
+    setIsExporting(true);
+    try {
+      const params = new URLSearchParams({ format: 'csv' });
+      if (filters.from) params.set('from', filters.from);
+      if (filters.to) params.set('to', filters.to);
+      const res = await fetch(`${API_BASE_URL}/api/transactions/export?${params}`, {
+        credentials: 'include',
+      });
+      if (!res.ok) throw new Error('Export failed');
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `cuan-laporan-${new Date().toISOString().slice(0, 10)}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    } finally {
+      setIsExporting(false);
+    }
+  };
 
   // Sync internal search input with external filters
   useEffect(() => {
@@ -117,7 +144,7 @@ export function ActivityFiltersToolbar({
                 onFilterChange({ search: undefined, page: 1 });
               }}
               className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground p-0.5 rounded cursor-pointer"
-              aria-label="Clear search"
+              aria-label={t('a11y.clearSearch')}
             >
               <X size={14} />
             </button>
@@ -125,13 +152,13 @@ export function ActivityFiltersToolbar({
         </div>
 
         {/* Quick Type & More Filters Buttons */}
-        <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1 md:pb-0">
+        <div className="flex flex-col sm:flex-row sm:items-center gap-2">
           {/* Transaction Type Segmented Control */}
-          <div className="flex items-center p-1 rounded-lg bg-card border border-border shadow-xs shrink-0">
+          <div className="grid grid-cols-3 sm:flex sm:items-center p-1 rounded-lg bg-card border border-border shadow-xs">
             <button
               type="button"
               onClick={() => handleTypeSelect(undefined)}
-              className={`px-3 py-1 text-xs font-medium rounded-md transition-all cursor-pointer ${
+              className={`px-3 py-1.5 text-xs font-medium rounded-md transition-all cursor-pointer text-center ${
                 !filters.type
                   ? 'bg-primary text-primary-foreground shadow-xs font-semibold'
                   : 'text-muted-foreground hover:text-foreground'
@@ -142,7 +169,7 @@ export function ActivityFiltersToolbar({
             <button
               type="button"
               onClick={() => handleTypeSelect('expense')}
-              className={`inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded-md transition-all cursor-pointer ${
+              className={`inline-flex items-center justify-center gap-1 px-2.5 py-1.5 text-xs font-medium rounded-md transition-all cursor-pointer ${
                 filters.type === 'expense'
                   ? 'bg-destructive/15 text-destructive font-semibold border border-destructive/30'
                   : 'text-muted-foreground hover:text-foreground'
@@ -154,7 +181,7 @@ export function ActivityFiltersToolbar({
             <button
               type="button"
               onClick={() => handleTypeSelect('income')}
-              className={`inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded-md transition-all cursor-pointer ${
+              className={`inline-flex items-center justify-center gap-1 px-2.5 py-1.5 text-xs font-medium rounded-md transition-all cursor-pointer ${
                 filters.type === 'income'
                   ? 'bg-success/15 text-success font-semibold border border-success/30'
                   : 'text-muted-foreground hover:text-foreground'
@@ -171,7 +198,7 @@ export function ActivityFiltersToolbar({
             variant={activeAdvancedCount > 0 ? 'default' : 'outline'}
             size="sm"
             onClick={() => setIsAdvancedOpen(prev => !prev)}
-            className="h-9 gap-1.5 px-3 shrink-0 shadow-xs cursor-pointer"
+            className="h-9 gap-1.5 px-3 shadow-xs cursor-pointer w-full sm:w-auto justify-center"
           >
             <SlidersHorizontal size={14} />
             <span>{t('transactions.filterBtn', 'Filters')}</span>
@@ -181,6 +208,19 @@ export function ActivityFiltersToolbar({
               </span>
             )}
             {isAdvancedOpen ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+          </Button>
+
+          {/* Export CSV Button */}
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={handleExportCsv}
+            disabled={isExporting}
+            className="h-9 gap-1.5 px-3 shadow-xs cursor-pointer w-full sm:w-auto justify-center"
+          >
+            <Download size={14} />
+            <span>{t('transactions.exportCsv', 'Export CSV')}</span>
           </Button>
         </div>
       </div>

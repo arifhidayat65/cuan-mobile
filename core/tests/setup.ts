@@ -7,8 +7,10 @@ import type { PlatformProxy } from 'wrangler';
 import { getPlatformProxy } from 'wrangler';
 import { rateLimitStore } from '@/middleware/rate-limiter';
 
-beforeEach(() => {
+beforeEach(async () => {
   rateLimitStore.reset();
+  // The app rate limiter is D1-backed; clear it so tests are isolated.
+  await db.run(sql`DELETE FROM rate_limits`);
 });
 /**
  * Bun test preload: provisions a fresh, in-process D1 database (via wrangler's

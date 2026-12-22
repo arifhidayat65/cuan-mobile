@@ -1,5 +1,5 @@
 import { Elysia, t } from 'elysia';
-import { NotFoundError } from '@/lib/error';
+import { BadRequestError, NotFoundError } from '@/lib/error';
 import { logger } from '@/middleware/logger';
 import { authGuard } from '@/modules/auth/auth-guard';
 import {
@@ -83,6 +83,33 @@ export const transactionController = new Elysia({ prefix: '/api/transactions' })
       auth: true,
       query: GetTransactionStatsRequestDto,
       response: GetTransactionStatsResponseDto,
+    },
+  )
+  .get(
+    '/export',
+    async ({ query, user, set }) => {
+      if (query.format !== 'csv') {
+        throw new BadRequestError('Only format=csv is supported.');
+      }
+      logger.info({ event: 'export_transactions', query }, 'exporting transactions as CSV');
+      const csv = await transactionService.exportCsv({
+        userId: user.id,
+        from: query.from,
+        to: query.to,
+      });
+      set.headers['Content-Type'] = 'text/csv; charset=utf-8';
+      set.headers['Content-Disposition'] =
+        `attachment; filename="cuan-laporan-${query.from ?? 'semua'}_${query.to ?? 'waktu'}.csv"`;
+      return csv;
+    },
+    {
+      auth: true,
+      query: t.Object({
+        format: t.Optional(t.String()),
+        from: t.Optional(t.String()),
+        to: t.Optional(t.String()),
+      }),
+      detail: { tags: ['Transaction'] },
     },
   )
   .get(

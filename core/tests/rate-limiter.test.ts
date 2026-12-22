@@ -199,7 +199,7 @@ describe('Rate Limiter Middleware Integration', () => {
       details: { tier: string; limit: number; retryAfter: number };
     };
 
-    expect(body.error).toBe('Too Many Requests');
+    expect(body.error).toMatch(/^Terlalu banyak permintaan, coba lagi dalam \d+ detik$/);
     expect(body.code).toBe('RATE_LIMIT_EXCEEDED');
     expect(body.details.tier).toBe('chat');
     expect(body.details.limit).toBe(2);

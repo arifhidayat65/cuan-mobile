@@ -1,17 +1,22 @@
 import type { App } from '@cuan/core/src/app'; // Make sure this is exported from core/src/app.ts
 import { treaty } from '@elysiajs/eden';
 import { generateRequestId, HEADER_REQUEST_ID, telemetry } from '../telemetry';
+import { apiLimiter } from '../utils/rate-limit';
 import { API_BASE_URL } from './base-url';
 import { handleUnauthorized } from './unauthorized';
 
 export { API_BASE_URL } from './base-url';
 
+// Rate-limited fetch wrapper — queues requests over 90/min.
+const rateLimitedFetch: typeof fetch = ((input, init) =>
+  apiLimiter(() => fetch(input, init))) as typeof fetch;
+
 // @ts-expect-error
 export const api = treaty<App>(API_BASE_URL, {
-  fetch: {
-    credentials: 'include',
-  },
+  fetch: rateLimitedFetch,
   onRequest: (path: string, options: RequestInit) => {
+    // Ensure credentials are included
+    options.credentials = 'include';
     let requestId: string | null = null;
     const userTimezone =
       typeof Intl !== 'undefined'

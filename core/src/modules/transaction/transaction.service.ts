@@ -1,10 +1,12 @@
 import { and, count, eq, gte, like, lte, sql } from 'drizzle-orm';
 import type { BatchItem } from 'drizzle-orm/batch';
-import { db, financialAccounts, transactions } from '@/db';
+import { categories, db, financialAccounts, transactions } from '@/db';
 import { BadRequestError, InternalServerError, NotFoundError } from '@/lib/error';
 import { logger } from '@/lib/logger';
 import { metrics } from '@/lib/metrics';
 import { stripHtmlTags } from '@/lib/sanitize';
+import { toMonthString } from '@/modules/budget/budget.types';
+import { notificationService } from '@/modules/notification/notification.service';
 import type { Transaction } from './transaction.schema';
 import type {
   FormattedTransaction,
@@ -150,6 +152,142 @@ export class TransactionService {
       },
     };
   }
+  /**
+   * Export transactions as a monthly-report style CSV (Indonesian labels).
+   * - `;` delimiter (Indonesian Excel locale) with RFC 4180 quoting.
+   * - UTF-8 BOM so Excel detects the encoding.
+   * - Sections: header, RINGKASAN, RINCIAN PER KATEGORI, DETAIL TRANSAKSI.
+   * - Amounts formatted id-ID (e.g. 10.000.000); sums use BigInt cents to
+   *   avoid floating-point arithmetic (ADR-004).
+   */
+  async exportCsv(filters: { userId: string; from?: string; to?: string }): Promise<string> {
+    const conditions = [eq(transactions.userId, filters.userId)];
+    if (filters.from) {
+      conditions.push(gte(transactions.date, new Date(`${filters.from}T00:00:00.000Z`)));
+    }
+    if (filters.to) {
+      conditions.push(lte(transactions.date, new Date(`${filters.to}T23:59:59.999Z`)));
+    }
+
+    const rows = await db
+      .select({
+        date: transactions.date,
+        type: transactions.type,
+        amount: transactions.amount,
+        description: transactions.description,
+        categoryLabel: sql<string | null>`${categories.label}`,
+        accountName: sql<string | null>`${financialAccounts.name}`,
+      })
+      .from(transactions)
+      .leftJoin(categories, eq(transactions.categoryId, categories.id))
+      .leftJoin(financialAccounts, eq(transactions.accountId, financialAccounts.id))
+      .where(and(...conditions))
+      .orderBy(transactions.date);
+
+    const esc = (v: string | null): string => {
+      const s = v ?? '';
+      return /[;"\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+    };
+
+    const toCents = (s: string): bigint => {
+      const neg = s.trim().startsWith('-');
+      const [i = '0', d = ''] = s.replace('-', '').split('.');
+      return (neg ? -1n : 1n) * BigInt(`${i || '0'}${`${d}00`.slice(0, 2)}`);
+    };
+    const fmtIDR = (cents: bigint): string => {
+      const neg = cents < 0n;
+      const abs = neg ? -cents : cents;
+      const int = (abs / 100n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+      const dec = (abs % 100n).toString().padStart(2, '0');
+      return `${neg ? '-' : ''}${int}${dec === '00' ? '' : `,${dec}`}`;
+    };
+
+    const MONTHS = [
+      'Januari',
+      'Februari',
+      'Maret',
+      'April',
+      'Mei',
+      'Juni',
+      'Juli',
+      'Agustus',
+      'September',
+      'Oktober',
+      'November',
+      'Desember',
+    ];
+    const fmtDateID = (iso: string): string => {
+      const [y, m, d] = iso.split('-').map(Number);
+      return `${d} ${MONTHS[m - 1]} ${y}`;
+    };
+    const periodLabel =
+      filters.from || filters.to
+        ? [filters.from ? fmtDateID(filters.from) : null, filters.to ? fmtDateID(filters.to) : null]
+            .filter(Boolean)
+            .join(' - ')
+        : 'Semua waktu';
+    const nowWIB = new Intl.DateTimeFormat('id-ID', {
+      timeZone: 'Asia/Jakarta',
+      day: 'numeric',
+      month: 'long',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+    }).format(new Date());
+    const typeLabel = (t: string): string => (t === 'income' ? 'Pemasukan' : 'Pengeluaran');
+
+    let income = 0n;
+    let expense = 0n;
+    const byCat = new Map<string, { type: string; label: string; cents: bigint; count: number }>();
+    for (const r of rows) {
+      const cents = toCents(r.amount);
+      if (r.type === 'income') income += cents;
+      else expense += cents;
+      const label = r.categoryLabel ?? 'Tanpa kategori';
+      const key = `${r.type}::${label}`;
+      const cur = byCat.get(key) ?? { type: r.type, label, cents: 0n, count: 0 };
+      cur.cents += cents;
+      cur.count += 1;
+      byCat.set(key, cur);
+    }
+
+    const L: string[] = [];
+    L.push('LAPORAN KEUANGAN BULANAN - CUAN');
+    L.push(`Periode;${esc(periodLabel)}`);
+    L.push(`Dibuat;${esc(nowWIB)} WIB`);
+    L.push('');
+    L.push('RINGKASAN');
+    L.push(`Total Pemasukan;Rp ${fmtIDR(income)}`);
+    L.push(`Total Pengeluaran;Rp ${fmtIDR(expense)}`);
+    L.push(`Arus Kas Bersih;Rp ${fmtIDR(income - expense)}`);
+    L.push(`Jumlah Transaksi;${rows.length}`);
+    L.push('');
+    L.push('RINCIAN PER KATEGORI');
+    L.push('Kategori;Tipe;Jumlah (Rp);Transaksi');
+    const cats = [...byCat.values()].sort((a, b) =>
+      b.cents > a.cents ? 1 : b.cents < a.cents ? -1 : 0,
+    );
+    for (const c of cats) {
+      L.push(`${esc(c.label)};${typeLabel(c.type)};${fmtIDR(c.cents)};${c.count}`);
+    }
+    L.push('');
+    L.push('DETAIL TRANSAKSI');
+    L.push('Tanggal;Tipe;Kategori;Deskripsi;Jumlah (Rp);Akun');
+    for (const r of rows) {
+      L.push(
+        [
+          r.date.toISOString().slice(0, 10),
+          typeLabel(r.type),
+          esc(r.categoryLabel ?? 'Tanpa kategori'),
+          esc(r.description),
+          fmtIDR(toCents(r.amount)),
+          esc(r.accountName),
+        ].join(';'),
+      );
+    }
+
+    return `\uFEFF${L.join('\n')}`;
+  }
   async getById(id: string, userId: string): Promise<FormattedTransaction | null> {
     const row = await db.query.transactions.findFirst({
       where: (tx, { and, eq }) => and(eq(tx.id, id), eq(tx.userId, userId)),
@@ -233,6 +371,15 @@ export class TransactionService {
       },
       'Transaction created and account balance updated via atomic batch',
     );
+
+    // Budget push trigger (fire-and-forget — never blocks the response).
+    if (data.type === 'expense') {
+      const month = toMonthString(data.date);
+      notificationService
+        .notifyIfBudgetNearLimit(data.userId, data.categoryId, month)
+        .catch(() => {});
+    }
+
     return formatTransaction(created, cat.label);
   }
 

@@ -15,6 +15,12 @@ const commonEnvSchema = z.object({
   CLOUDFLARE_ACCOUNT_ID: z.string().min(1),
   CLOUDFLARE_DATABASE_ID: z.string().min(1),
   CLOUDFLARE_D1_TOKEN: z.string().min(1),
+  // Vision model for receipt scanning (OCR). Optional — a free OpenRouter
+  // vision model is used as the default when not configured.
+  OPENMODEL_VISION_MODEL: z.string().min(1).optional(),
+  // Push notifications (FCM). Optional — push is skipped when not configured.
+  FCM_PROJECT_ID: z.string().min(1).optional(),
+  FCM_SERVICE_ACCOUNT_JSON: z.string().min(1).optional(),
 });
 
 const openmodelEnvSchema = z.object({

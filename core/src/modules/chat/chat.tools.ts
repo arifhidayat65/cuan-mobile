@@ -4,6 +4,7 @@ import {
   deleteTransactionSchema,
   extractedTransactionSchema,
   manageAccountActionSchema,
+  manageBudgetActionSchema,
   queryFiltersSchema,
   transferFundsSchema,
   updateTransactionSchema,
@@ -11,6 +12,7 @@ import {
 import { handleAddTransaction } from './handlers/add-transaction.handler';
 import { handleDeleteTransaction } from './handlers/delete-transaction.handler';
 import { handleManageAccount } from './handlers/manage-account.handler';
+import { handleManageBudget } from './handlers/manage-budget.handler';
 import { handleManageCategory } from './handlers/manage-category.handler';
 import { handleQuery } from './handlers/query.handler';
 import { handleTransferFunds } from './handlers/transfer-funds.handler';
@@ -50,6 +52,22 @@ const manageCategoryParams = z.object({
   newName: z.string().optional().describe('New name for the category (if renaming)'),
 });
 
+const manageBudgetParams = z.object({
+  action: manageBudgetActionSchema,
+  category: z
+    .string()
+    .optional()
+    .describe('Exact category name from the Available Categories list'),
+  amount: z
+    .union([z.number(), z.string()])
+    .optional()
+    .describe('Monthly budget limit amount (positive number)'),
+  month: z
+    .string()
+    .optional()
+    .describe('Budget month in YYYY-MM format. Defaults to the current month.'),
+});
+
 export const buildChatTools = (userId: string, timezone: string = 'Asia/Jakarta') => ({
   add_transaction: tool({
     description: 'Record one or more transactions (expenses or income).',
@@ -73,6 +91,13 @@ export const buildChatTools = (userId: string, timezone: string = 'Asia/Jakarta'
     inputSchema: manageCategoryParams,
     execute: async (args: z.infer<typeof manageCategoryParams>) =>
       handleManageCategory(args, userId),
+  }),
+  manage_budget: tool({
+    description:
+      'Manage monthly spending budgets per category (set a budget limit, list budgets, check spending vs budget).',
+    inputSchema: manageBudgetParams,
+    execute: async (args: z.infer<typeof manageBudgetParams>) =>
+      handleManageBudget(args, userId, timezone),
   }),
   transfer_funds: tool({
     description: 'Transfer funds between two financial accounts.',

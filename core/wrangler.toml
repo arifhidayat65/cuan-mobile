@@ -1,17 +1,33 @@
 "$schema" = "./node_modules/wrangler/config-schema.json"
 
 name = "cuan-core"
+account_id = "08fce54349712c3ea9a98dfba90cb56e"
 main = "src/index.ts"
 # Set this to today's date
 compatibility_date = "2026-09-03"
-workers_dev = false
-routes = [{ pattern = "core.cuan.fiqri.dev", custom_domain = true }]
+workers_dev = true
+# Custom domain route disabled for this deployment (domain not owned by this account)
+# routes = [{ pattern = "core.cuan.fiqri.dev", custom_domain = true }]
 
 [[d1_databases]]
 binding = "CLOUDFLARE_D1_BINDING_NAME"
 database_name = "cuan"
-database_id = "df371ae2-5683-4c6f-b0fd-91170cdc17b4"
+database_id = "72608999-62b1-463e-8f74-c627d8fc542e"
 migrations_dir = "drizzle"
+
+[triggers]
+crons = ["0 1 * * *"]
+
+[vars]
+NODE_ENV = "production"
+LOG_LEVEL = "info"
+AI_PROVIDER = "openmodel"
+OPENMODEL_BASE_URL = "https://openrouter.ai/api/v1"
+OPENMODEL_MODEL = "nvidia/nemotron-3-super-120b-a12b:free"
+OPENMODEL_VISION_MODEL = "google/gemma-3-27b-it:free"
+# Production URLs (set after first deploy)
+BETTER_AUTH_URL = "https://cuan-core.akudong85.workers.dev"
+FRONTEND_URL = "https://cuan-web.akudong85.workers.dev"
 
 [observability.logs]
 enabled = true

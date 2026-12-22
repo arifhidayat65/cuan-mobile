@@ -1,4 +1,5 @@
 import {
+  type AsyncRateLimitStore,
   createRateLimiter as createGenericRateLimiter,
   getClientIp,
   MemoryRateLimitStore,
@@ -7,6 +8,9 @@ import {
   type RateLimitTierConfig,
 } from '@cuan/elysia-rate-limiter';
 import { isAllowedOrigin } from '@/lib/cors';
+// @ts-expect-error - auth export resolves at runtime; web tsc path mapping limitation
+import { auth } from '@/modules/auth';
+import { D1RateLimitStore } from './d1-rate-limit-store';
 
 export type RateLimitTier = 'auth' | 'chat' | 'api';
 
@@ -17,12 +21,12 @@ export type AppRateLimiterOptions = {
   skip?: (request: Request) => boolean;
   maxEntries?: number;
   cleanupInterval?: number;
-  store?: MemoryRateLimitStore;
+  store?: RateLimitStore | AsyncRateLimitStore | MemoryRateLimitStore;
   isAllowedOrigin?: (origin: string) => boolean;
 };
 
 export const DEFAULT_RATE_LIMITS: Record<RateLimitTier, RateLimitTierConfig> = {
-  auth: { max: 20, windowMs: 60_000 },
+  auth: { max: 10, windowMs: 60_000 },
   chat: { max: 20, windowMs: 60_000 },
   api: { max: 100, windowMs: 60_000 },
 };
@@ -54,8 +58,8 @@ export function resolveRateLimitTier(request: Request): RateLimitTier | null {
     return 'api';
   }
 
-  // AI Chat tier: expensive LLM tool calling endpoints
-  if (pathname.startsWith('/api/chat')) {
+  // AI tiers: expensive LLM endpoints (chat + receipt vision scanning)
+  if (pathname.startsWith('/api/chat') || pathname.startsWith('/api/receipt-scan')) {
     return 'chat';
   }
 
@@ -66,6 +70,38 @@ export function resolveRateLimitTier(request: Request): RateLimitTier | null {
 
   return 'api';
 }
+
+/**
+ * Rate limit key per tier:
+ * - `ip:auth` — brute-force protection per client IP
+ * - `userId:chat` — AI is expensive; limit per authenticated user (falls back
+ *   to IP for unauthenticated requests)
+ * - `ip:api` — general API budget per client IP
+ */
+export async function resolveRateLimitKey(request: Request, tier: RateLimitTier): Promise<string> {
+  const ip = getClientIp(request);
+
+  if (tier === 'chat') {
+    try {
+      const session = await auth.api.getSession({ headers: request.headers });
+      if (session?.user?.id) {
+        return `${session.user.id}:chat`;
+      }
+    } catch {
+      // Fall through to IP-based key
+    }
+    return `${ip}:chat`;
+  }
+
+  if (tier === 'auth') {
+    return `${ip}:auth`;
+  }
+
+  return `${ip}:api`;
+}
+
+const idRateLimitMessage = (_tier: RateLimitTier, retryAfter: number) =>
+  `Terlalu banyak permintaan, coba lagi dalam ${retryAfter} detik`;
 
 export function createRateLimiter(options?: AppRateLimiterOptions) {
   const limits: Record<RateLimitTier, RateLimitTierConfig> = {
@@ -78,18 +114,28 @@ export function createRateLimiter(options?: AppRateLimiterOptions) {
     limits,
     defaultLimit: limits.api,
     resolveTier: resolveRateLimitTier,
+    keyGenerator: resolveRateLimitKey,
     skip: options?.skip,
     store: options?.store,
     maxEntries: options?.maxEntries,
     cleanupInterval: options?.cleanupInterval,
+    customErrorTitle: idRateLimitMessage,
+    customErrorMessage: idRateLimitMessage,
     isAllowedOrigin: options?.isAllowedOrigin ?? isAllowedOrigin,
   });
 }
 
+/** In-memory store, kept for unit tests (see tests/setup.ts reset). */
 export const rateLimitStore = new MemoryRateLimitStore();
-export const rateLimiter = createRateLimiter({ store: rateLimitStore });
+
+/**
+ * Production singleton: D1-backed so limits hold across Cloudflare Workers
+ * isolates (an in-memory store would only be correct per-isolate).
+ */
+export const rateLimiter = createRateLimiter({ store: new D1RateLimitStore() });
 
 export {
+  type AsyncRateLimitStore,
   getClientIp,
   MemoryRateLimitStore,
   type RateLimitRecord,
