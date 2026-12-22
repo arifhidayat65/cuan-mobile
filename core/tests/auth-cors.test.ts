@@ -68,7 +68,7 @@ describe('CORS and Auth Routes in Development', () => {
     expect(res.headers.get('Access-Control-Allow-Origin')).toBeNull();
   });
 
-  it('handles sign-up and sets development-safe cookies without domain restriction', async () => {
+  it('handles sign-up anti-enumeration, then sign-in sets development-safe cookies', async () => {
     const email = `cors-test-${Date.now()}@example.com`;
     const res = await app.handle(
       new Request('http://localhost:3000/auth/api/sign-up/email', {
@@ -88,12 +88,13 @@ describe('CORS and Auth Routes in Development', () => {
     expect(res.status).toBe(200);
     expect(res.headers.get('Access-Control-Allow-Origin')).toBe('http://localhost:5173');
 
-    const setCookie = res.headers.get('set-cookie');
-    expect(setCookie).toBeTruthy();
-    // In dev mode, must NOT set domain=core.cuan.fiqri.dev or __Secure- prefix
-    expect(setCookie).not.toContain('Domain=core.cuan.fiqri.dev');
-    expect(setCookie).not.toContain('__Secure-');
-    expect(setCookie).toContain('better-auth.session_token');
+    // Anti-enumeration (app.ts onRequest): sign-up returns an identical generic
+    // 200 for new and existing emails and deliberately sets NO session cookie,
+    // so it cannot leak whether the email was already registered. The web
+    // register page therefore redirects to /login instead of auto-logging in.
+    expect(res.headers.get('set-cookie')).toBeNull();
+    const signUpBody = (await res.json()) as { code?: string };
+    expect(signUpBody.code).toBe('SIGNUP_SUCCESS');
 
     // Sign in with the newly created user
     const signInRes = await app.handle(
@@ -112,6 +113,13 @@ describe('CORS and Auth Routes in Development', () => {
 
     expect(signInRes.status).toBe(200);
     expect(signInRes.headers.get('Access-Control-Allow-Origin')).toBe('http://localhost:5173');
+
+    const setCookie = signInRes.headers.get('set-cookie');
+    expect(setCookie).toBeTruthy();
+    // In dev mode, must NOT set domain=core.cuan.fiqri.dev or __Secure- prefix
+    expect(setCookie).not.toContain('Domain=core.cuan.fiqri.dev');
+    expect(setCookie).not.toContain('__Secure-');
+    expect(setCookie).toContain('better-auth.session_token');
 
     // Retrieve session using cookie
     const token = setCookie?.split(';')[0];
