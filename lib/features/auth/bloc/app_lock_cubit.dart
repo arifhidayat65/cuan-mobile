@@ -1,26 +1,37 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../../core/security/app_pin_service.dart';
 import '../../../core/security/biometric_service.dart';
 
-/// App lock state — biometric failure flag.
 class AppLockState {
-  const AppLockState({this.failed = false});
+  const AppLockState({this.busy = false, this.error});
 
-  final bool failed;
-
-  AppLockState copyWith({bool? failed}) =>
-      AppLockState(failed: failed ?? this.failed);
+  final bool busy;
+  final String? error;
 }
 
-/// Biometric lock — replaces setState. BLoC only.
 class AppLockCubit extends Cubit<AppLockState> {
   AppLockCubit() : super(const AppLockState());
 
-  Future<bool> tryUnlock() async {
+  Future<bool> tryBiometric() => _verify(() async {
     final ok = await BiometricService.instance.authenticate();
-    if (!ok) emit(state.copyWith(failed: true));
-    return ok;
-  }
+    return ok ? null : 'Verification failed. Try again.';
+  });
 
-  void retry() => emit(state.copyWith(failed: false));
+  Future<bool> tryPin(String pin) =>
+      _verify(() => AppPinService.instance.verify(pin));
+
+  Future<bool> _verify(Future<String?> Function() verify) async {
+    if (state.busy) return false;
+    emit(const AppLockState(busy: true));
+    String? error;
+    try {
+      error = await verify();
+    } catch (_) {
+      error = 'Verification unavailable. Try again.';
+    }
+    if (isClosed) return false;
+    emit(AppLockState(error: error));
+    return error == null;
+  }
 }

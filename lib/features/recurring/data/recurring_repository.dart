@@ -14,18 +14,17 @@ class RecurringRepository {
     int interval = 1,
     required String startDate,
     String? endDate,
-  }) =>
-      api.createRecurring({
-        'type': type,
-        'amount': amount,
-        'categoryId': categoryId,
-        if (accountId != null) 'accountId': accountId,
-        'description': description,
-        'frequency': frequency,
-        'interval': interval,
-        'startDate': startDate,
-        if (endDate != null) 'endDate': endDate,
-      });
+  }) => api.createRecurring({
+    'type': type,
+    'amount': amount,
+    'categoryId': categoryId,
+    if (accountId != null) 'accountId': accountId,
+    'description': description,
+    'frequency': frequency,
+    'interval': interval,
+    'startDate': startDate,
+    if (endDate != null) 'endDate': endDate,
+  });
 
   Future<void> update(String id, Map<String, dynamic> payload) =>
       api.updateRecurring(id, payload);

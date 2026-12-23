@@ -17,22 +17,30 @@ class RateLimitInterceptor extends Interceptor {
   final List<_QueuedRequest> _queue = [];
 
   @override
-  void onRequest(
-    RequestOptions options,
-    RequestInterceptorHandler handler,
-  ) {
+  void onRequest(RequestOptions options, RequestInterceptorHandler handler) {
+    if (options.path == '/auth/api/sign-out') {
+      handler.next(options);
+      return;
+    }
     _refill();
     if (_tokens > 0) {
       _tokens--;
       handler.next(options);
     } else {
       // Queue the request until next window
-      _queue.add(_QueuedRequest(options, handler));
+      final queued = _QueuedRequest(options, handler);
+      _queue.add(queued);
+      options.cancelToken?.whenCancel.then((_) {
+        if (_queue.remove(queued))
+          handler.reject(
+            DioException(
+              requestOptions: options,
+              type: DioExceptionType.cancel,
+            ),
+          );
+      });
       final wait = window - DateTime.now().difference(_windowStart);
-      Future.delayed(
-        wait.isNegative ? Duration.zero : wait,
-        _drainQueue,
-      );
+      Future.delayed(wait.isNegative ? Duration.zero : wait, _drainQueue);
     }
   }
 
@@ -48,15 +56,21 @@ class RateLimitInterceptor extends Interceptor {
     _refill();
     while (_tokens > 0 && _queue.isNotEmpty) {
       final q = _queue.removeAt(0);
+      if (q.options.cancelToken?.isCancelled == true) {
+        q.handler.reject(
+          DioException(
+            requestOptions: q.options,
+            type: DioExceptionType.cancel,
+          ),
+        );
+        continue;
+      }
       _tokens--;
       q.handler.next(q.options);
     }
     if (_queue.isNotEmpty) {
       final wait = window - DateTime.now().difference(_windowStart);
-      Future.delayed(
-        wait.isNegative ? Duration.zero : wait,
-        _drainQueue,
-      );
+      Future.delayed(wait.isNegative ? Duration.zero : wait, _drainQueue);
     }
   }
 
@@ -64,8 +78,9 @@ class RateLimitInterceptor extends Interceptor {
   void onError(DioException err, ErrorInterceptorHandler handler) {
     // If backend says 429, respect Retry-After
     if (err.response?.statusCode == 429) {
-      final retryAfter =
-          int.tryParse(err.response?.headers.value('retry-after') ?? '');
+      final retryAfter = int.tryParse(
+        err.response?.headers.value('retry-after') ?? '',
+      );
       if (retryAfter != null) {
         _tokens = 0;
         _windowStart = DateTime.now().add(

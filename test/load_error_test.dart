@@ -2,10 +2,7 @@ import 'package:cuan_mobile/core/utils/load_error.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-DioException _dio({
-  required DioExceptionType type,
-  int? statusCode,
-}) {
+DioException _dio({required DioExceptionType type, int? statusCode}) {
   final opts = RequestOptions(path: '/x');
   return DioException(
     requestOptions: opts,
@@ -23,14 +20,14 @@ void main() {
         _dio(type: DioExceptionType.badResponse, statusCode: 401),
       );
       expect(err.sessionExpired, isTrue);
-      expect(err.message, contains('Sesi'));
+      expect(err.message, contains('Session'));
     });
 
-    test('403 → session expired', () {
+    test('403 → keep session when a feature is forbidden', () {
       final err = classifyLoadError(
         _dio(type: DioExceptionType.badResponse, statusCode: 403),
       );
-      expect(err.sessionExpired, isTrue);
+      expect(err.sessionExpired, isFalse);
     });
 
     test('connection error → network message, not session expired', () {
@@ -42,8 +39,7 @@ void main() {
     });
 
     test('unknown dio error → network message', () {
-      final err =
-          classifyLoadError(_dio(type: DioExceptionType.unknown));
+      final err = classifyLoadError(_dio(type: DioExceptionType.unknown));
       expect(err.sessionExpired, isFalse);
       expect(err.message, contains('internet'));
     });

@@ -10,19 +10,22 @@ class SavingsCubit extends Cubit<SavingsState> {
   final SavingsGoalRepository _repo;
 
   Future<void> load() async {
+    if (isClosed) return;
     emit(state.copyWith(status: SavingsStatus.loading));
     try {
       final items = await _repo.list();
-      emit(state.copyWith(status: SavingsStatus.loaded, items: items));
+      if (!isClosed)
+        emit(state.copyWith(status: SavingsStatus.loaded, items: items));
     } catch (e) {
       final err = classifyLoadError(e);
-      emit(
-        state.copyWith(
-          status: SavingsStatus.error,
-          errorMessage: err.message,
-          sessionExpired: err.sessionExpired,
-        ),
-      );
+      if (!isClosed)
+        emit(
+          state.copyWith(
+            status: SavingsStatus.error,
+            errorMessage: err.message,
+            sessionExpired: err.sessionExpired,
+          ),
+        );
     }
   }
 
@@ -33,7 +36,10 @@ class SavingsCubit extends Cubit<SavingsState> {
   }) async {
     try {
       await _repo.create(
-          name: name, targetAmount: targetAmount, deadline: deadline);
+        name: name,
+        targetAmount: targetAmount,
+        deadline: deadline,
+      );
       await load();
       return true;
     } catch (_) {

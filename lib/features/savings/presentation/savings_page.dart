@@ -1,4 +1,6 @@
-import 'package:flutter/material.dart';
+import '../../../core/utils/rupiah.dart';
+
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../core/theme/ledger_theme.dart';
@@ -27,15 +29,10 @@ class SavingsPage extends StatelessWidget {
         appBar: AppBar(
           backgroundColor: LedgerTheme.bg,
           elevation: 0,
-          title: Text(
-            'Target Tabungan',
-            style: LedgerTheme.displaySerif(26),
-          ),
+          title: Text('Savings goals', style: LedgerTheme.displaySerif(26)),
         ),
         floatingActionButton: Builder(
-          builder: (ctx) => LedgerFab(
-            onPressed: () => _showCreateSheet(ctx),
-          ),
+          builder: (ctx) => LedgerFab(onPressed: () => _showCreateSheet(ctx)),
         ),
         body: BlocConsumer<SavingsCubit, SavingsState>(
           listenWhen: (prev, curr) =>
@@ -46,7 +43,7 @@ class SavingsPage extends StatelessWidget {
           builder: (context, state) {
             if (state.status == SavingsStatus.loading ||
                 state.status == SavingsStatus.initial) {
-              return const Center(
+              return Center(
                 child: CircularProgressIndicator(color: LedgerTheme.accent),
               );
             }
@@ -59,8 +56,8 @@ class SavingsPage extends StatelessWidget {
             if (state.items.isEmpty) {
               return EmptyState(
                 icon: Icons.savings_outlined,
-                message: 'Belum ada target.\nBuat target tabungan pertamamu!',
-                actionLabel: 'Buat target',
+                message: 'No goals yet.\nCreate your first savings goal!',
+                actionLabel: 'Create goal',
                 onAction: () => _showCreateSheet(context),
               );
             }
@@ -69,12 +66,13 @@ class SavingsPage extends StatelessWidget {
               itemCount: state.items.length,
               itemBuilder: (_, i) {
                 final g = state.items[i];
-                final target =
-                    (num.tryParse('${g['targetAmount']}') ?? 0).toDouble();
-                final current =
-                    (num.tryParse('${g['currentAmount']}') ?? 0).toDouble();
-                final progress =
-                    target > 0 ? (current / target).clamp(0.0, 1.0) : 0.0;
+                final target = (num.tryParse('${g['targetAmount']}') ?? 0)
+                    .toDouble();
+                final current = (num.tryParse('${g['currentAmount']}') ?? 0)
+                    .toDouble();
+                final progress = target > 0
+                    ? (current / target).clamp(0.0, 1.0)
+                    : 0.0;
                 final completed = g['isCompleted'] == 1 || progress >= 1.0;
                 return FadeIn(
                   delay: Duration(milliseconds: (i % 8) * 40),
@@ -114,7 +112,7 @@ class SavingsPage extends StatelessWidget {
                                     '${idr(current)} / ${idr(target)}',
                                     style: LedgerTheme.caption.copyWith(
                                       fontFeatures: const [
-                                        FontFeature.tabularFigures()
+                                        FontFeature.tabularFigures(),
                                       ],
                                     ),
                                   ),
@@ -128,12 +126,13 @@ class SavingsPage extends StatelessWidget {
                                   vertical: 4,
                                 ),
                                 decoration: BoxDecoration(
-                                  color: LedgerTheme.income
-                                      .withValues(alpha: 0.15),
+                                  color: LedgerTheme.income.withValues(
+                                    alpha: 0.15,
+                                  ),
                                   borderRadius: BorderRadius.circular(8),
                                 ),
                                 child: Text(
-                                  'Tercapai',
+                                  'Reached',
                                   style: LedgerTheme.caption.copyWith(
                                     color: LedgerTheme.income,
                                     fontWeight: FontWeight.w700,
@@ -159,8 +158,9 @@ class SavingsPage extends StatelessWidget {
                           child: LinearProgressIndicator(
                             value: progress,
                             minHeight: 8,
-                            backgroundColor:
-                                LedgerTheme.muted.withValues(alpha: 0.2),
+                            backgroundColor: LedgerTheme.muted.withValues(
+                              alpha: 0.2,
+                            ),
                             valueColor: AlwaysStoppedAnimation(
                               completed
                                   ? LedgerTheme.income
@@ -177,12 +177,12 @@ class SavingsPage extends StatelessWidget {
                               style: LedgerTheme.bodyMedium.copyWith(
                                 fontWeight: FontWeight.w700,
                                 fontFeatures: const [
-                                  FontFeature.tabularFigures()
+                                  FontFeature.tabularFigures(),
                                 ],
                               ),
                             ),
                             Text(
-                              'Sisa ${idr(target - current)}',
+                              'Remaining: ${idr(target - current)}',
                               style: LedgerTheme.caption,
                             ),
                           ],
@@ -193,11 +193,10 @@ class SavingsPage extends StatelessWidget {
                             width: double.infinity,
                             child: OutlinedButton.icon(
                               icon: const Icon(Icons.add, size: 16),
-                              label: Text('Tambah dana'),
+                              label: Text('Add funds'),
                               style: OutlinedButton.styleFrom(
                                 foregroundColor: LedgerTheme.accent,
-                                side:
-                                    const BorderSide(color: LedgerTheme.accent),
+                                side: BorderSide(color: LedgerTheme.accent),
                               ),
                               onPressed: () =>
                                   _showAddFunds(context, g['id'] as String),
@@ -285,15 +284,12 @@ class _CreateSavingsSheetState extends State<_CreateSavingsSheet> {
             ),
           ),
           const SizedBox(height: 16),
-          Text(
-            'Target Baru',
-            style: LedgerTheme.displaySerif(22),
-          ),
+          Text('New goal', style: LedgerTheme.displaySerif(22)),
           const SizedBox(height: 16),
           TextField(
             controller: _nameCtrl,
             decoration: const InputDecoration(
-              labelText: 'Nama (mis. DP Motor)',
+              labelText: 'Name (e.g., Car down payment)',
               border: OutlineInputBorder(),
             ),
           ),
@@ -302,7 +298,7 @@ class _CreateSavingsSheetState extends State<_CreateSavingsSheet> {
             controller: _targetCtrl,
             keyboardType: TextInputType.number,
             decoration: const InputDecoration(
-              labelText: 'Target (Rp)',
+              labelText: 'Target (IDR)',
               border: OutlineInputBorder(),
             ),
           ),
@@ -320,23 +316,32 @@ class _CreateSavingsSheetState extends State<_CreateSavingsSheet> {
                     _targetCtrl.text.trim().isEmpty) {
                   return;
                 }
+                final nominal = parseRupiah(_targetCtrl.text);
+                if (nominal == null) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text(
+                        'Enter a whole rupiah amount, such as 25000.',
+                      ),
+                    ),
+                  );
+                  return;
+                }
                 final ok = await context.read<SavingsCubit>().create(
-                      name: _nameCtrl.text.trim(),
-                      targetAmount: _targetCtrl.text.trim(),
-                    );
+                  name: _nameCtrl.text.trim(),
+                  targetAmount: nominal.toString(),
+                );
                 if (context.mounted) {
                   Navigator.pop(context);
                   ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(content: Text(ok ? 'Target dibuat' : 'Gagal')),
+                    SnackBar(content: Text(ok ? 'Goal created' : 'Failed')),
                   );
                 }
               },
               child: Text(
-                'Simpan',
+                'Save',
                 // Inherits foregroundColor (onAccent) from the button style.
-                style: TextStyle(
-                  fontWeight: FontWeight.w700,
-                ),
+                style: TextStyle(fontWeight: FontWeight.w700),
               ),
             ),
           ),
@@ -376,19 +381,19 @@ class _AddFundsDialogState extends State<_AddFundsDialog> {
   Widget build(BuildContext context) {
     return AlertDialog(
       backgroundColor: LedgerTheme.surface,
-      title: Text('Tambah dana', style: LedgerTheme.displaySerif(22)),
+      title: Text('Add funds', style: LedgerTheme.displaySerif(22)),
       content: TextField(
         controller: _ctrl,
         keyboardType: TextInputType.number,
         decoration: const InputDecoration(
-          labelText: 'Nominal (Rp)',
+          labelText: 'Amount (IDR)',
           border: OutlineInputBorder(),
         ),
       ),
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context),
-          child: Text('Batal'),
+          child: Text('Cancel'),
         ),
         FilledButton(
           style: FilledButton.styleFrom(
@@ -396,13 +401,22 @@ class _AddFundsDialogState extends State<_AddFundsDialog> {
             foregroundColor: LedgerTheme.onAccent,
           ),
           onPressed: () async {
-            if (_ctrl.text.trim().isEmpty) return;
-            await context
-                .read<SavingsCubit>()
-                .addFunds(widget.id, _ctrl.text.trim());
+            final nominal = parseRupiah(_ctrl.text);
+            if (nominal == null) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(
+                  content: Text('Enter a whole rupiah amount, such as 25000.'),
+                ),
+              );
+              return;
+            }
+            await context.read<SavingsCubit>().addFunds(
+              widget.id,
+              nominal.toString(),
+            );
             if (context.mounted) Navigator.pop(context);
           },
-          child: const Text('Tambah'),
+          child: const Text('Add'),
         ),
       ],
     );

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -12,6 +12,7 @@ import 'features/assistant/data/assistant_repository.dart';
 import 'features/auth/bloc/app_gate_cubit.dart';
 import 'features/auth/bloc/auth_bloc.dart';
 import 'features/auth/bloc/auth_event.dart';
+import 'features/auth/bloc/auth_state.dart';
 import 'features/auth/data/auth_repository.dart';
 import 'features/auth/presentation/app_lock_screen.dart';
 import 'features/auth/presentation/auth_gate.dart';
@@ -50,49 +51,40 @@ class CuanApp extends StatelessWidget {
             create: (c) =>
                 AuthBloc(c.read<AuthRepository>())..add(const AuthAppStarted()),
           ),
-          BlocProvider(create: (_) => NavigationCubit()),
-          BlocProvider(
-            create: (c) => HomeCubit(c.read<HomeRepository>()),
-          ),
-          BlocProvider(
-            create: (c) => ActivityCubit(c.read<ActivityRepository>()),
-          ),
-          BlocProvider(
-            create: (c) => AssistantCubit(c.read<AssistantRepository>()),
-          ),
-          BlocProvider(
-            create: (c) => BudgetsCubit(c.read<BudgetsRepository>()),
-          ),
-          BlocProvider(
-            create: (c) => AccountsCubit(c.read<AccountsRepository>()),
-          ),
-          BlocProvider(
-            create: (c) => SettingsCubit(c.read<SettingsRepository>()),
-          ),
           BlocProvider(create: (_) => ThemeCubit()..load()),
           BlocProvider(create: (_) => AppGateCubit()..checkGates()),
         ],
-        child: BlocBuilder<ThemeCubit, bool>(
-          builder: (context, isDark) {
-            return BlocListener<ThemeCubit, bool>(
+        child: BlocBuilder<ThemeCubit, ThemeChoice>(
+          builder: (context, _) {
+            return BlocListener<ThemeCubit, ThemeChoice>(
               // C1: keep status/nav bar readable in both modes.
-              listener: (_, dark) {
+              listener: (_, choice) {
+                final dark = choice.dark;
                 SystemChrome.setSystemUIOverlayStyle(
                   SystemUiOverlayStyle(
                     statusBarColor: Colors.transparent,
-                    statusBarIconBrightness:
-                        dark ? Brightness.light : Brightness.dark,
+                    statusBarIconBrightness: dark
+                        ? Brightness.light
+                        : Brightness.dark,
                     systemNavigationBarColor: LedgerTheme.bg,
-                    systemNavigationBarIconBrightness:
-                        dark ? Brightness.light : Brightness.dark,
+                    systemNavigationBarIconBrightness: dark
+                        ? Brightness.light
+                        : Brightness.dark,
                   ),
                 );
               },
-              child: MaterialApp(
-                title: 'Cuan',
-                debugShowCheckedModeBanner: false,
-                theme: LedgerTheme.current,
-                home: const _AppRoot(),
+              child: BlocSelector<AuthBloc, AuthState, bool>(
+                selector: (state) => state is AuthAuthenticated,
+                builder: (_, signedIn) {
+                  final app = MaterialApp(
+                    title: 'Cuan',
+                    debugShowCheckedModeBanner: false,
+                    theme: LedgerTheme.current,
+                    builder: (_, child) => _PrivacyGate(child: child!),
+                    home: const _AppRoot(),
+                  );
+                  return SessionScope(signedIn: signedIn, child: app);
+                },
               ),
             );
           },
@@ -103,14 +95,20 @@ class CuanApp extends StatelessWidget {
 }
 
 /// Root that gates behind onboarding, biometric lock, then auth.
-class _AppRoot extends StatelessWidget {
+class _AppRoot extends StatefulWidget {
   const _AppRoot();
+  @override
+  State<_AppRoot> createState() => _AppRootState();
+}
+
+class _AppRootState extends State<_AppRoot> {
+  bool opened = false;
 
   @override
   Widget build(BuildContext context) {
     return BlocBuilder<AppGateCubit, AppGateState>(
       builder: (context, state) {
-        if (state.checking) {
+        if (!opened && (state.checking || state.locked || state.failed)) {
           return Scaffold(
             backgroundColor: LedgerTheme.bg,
             body: Center(
@@ -120,17 +118,128 @@ class _AppRoot extends StatelessWidget {
         }
         if (state.showOnboarding) {
           return OnboardingScreen(
-            onDone: () =>
-                context.read<AppGateCubit>().completeOnboarding(),
+            onDone: () => context.read<AppGateCubit>().completeOnboarding(),
           );
         }
-        if (state.locked) {
-          return AppLockScreen(
-            onUnlocked: () => context.read<AppGateCubit>().unlock(),
-          );
-        }
+        opened = true;
         return const AuthGate();
       },
+    );
+  }
+}
+
+/// Cover the entire navigator, including dialogs, while the app is locked.
+class _PrivacyGate extends StatefulWidget {
+  const _PrivacyGate({required this.child});
+  final Widget child;
+  @override
+  State<_PrivacyGate> createState() => _PrivacyGateState();
+}
+
+class _PrivacyGateState extends State<_PrivacyGate> {
+  late final AppLifecycleListener _listener;
+  bool _hidden = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _listener = AppLifecycleListener(
+      onHide: () {
+        setState(() => _hidden = true);
+        context.read<AppGateCubit>().noteHidden();
+      },
+      onResume: () {
+        context.read<AppGateCubit>().protectOnResume();
+        if (_hidden) setState(() => _hidden = false);
+      },
+    );
+  }
+
+  @override
+  void dispose() {
+    _listener.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => BlocBuilder<AppGateCubit, AppGateState>(
+    builder: (context, gate) {
+      final cubit = context.read<AppGateCubit>();
+      final covered = _hidden || gate.checking || gate.locked || gate.failed;
+      return Stack(
+        fit: StackFit.expand,
+        children: [
+          Offstage(
+            offstage: covered,
+            child: ExcludeFocus(excluding: covered, child: widget.child),
+          ),
+          if (covered) ColoredBox(color: LedgerTheme.bg),
+          if (gate.checking && !_hidden)
+            const Center(child: CircularProgressIndicator()),
+          if (gate.failed && !_hidden)
+            Scaffold(
+              body: Center(
+                child: Padding(
+                  padding: const EdgeInsets.all(24),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Text('Security settings could not be read.'),
+                      TextButton(
+                        onPressed: cubit.checkGates,
+                        child: const Text('Try again'),
+                      ),
+                      TextButton(
+                        onPressed: SystemNavigator.pop,
+                        child: const Text('Close app'),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          if (gate.locked && !_hidden)
+            AppLockScreen(
+              onUnlocked: () {
+                if (!_hidden) cubit.unlock();
+              },
+              biometricEnabled: gate.biometricEnabled,
+              pinEnabled: gate.pinEnabled,
+            ),
+        ],
+      );
+    },
+  );
+}
+
+/// The navigator and all private data providers live for exactly one session.
+class SessionScope extends StatelessWidget {
+  const SessionScope({super.key, required this.signedIn, required this.child});
+  final bool signedIn;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    if (!signedIn) return child;
+    return MultiBlocProvider(
+      providers: [
+        BlocProvider(create: (_) => NavigationCubit()),
+        BlocProvider(create: (c) => HomeCubit(c.read<HomeRepository>())),
+        BlocProvider(
+          create: (c) => ActivityCubit(c.read<ActivityRepository>()),
+        ),
+        BlocProvider(
+          create: (c) => AssistantCubit(c.read<AssistantRepository>()),
+        ),
+        BlocProvider(create: (c) => BudgetsCubit(c.read<BudgetsRepository>())),
+        BlocProvider(
+          create: (c) => AccountsCubit(c.read<AccountsRepository>()),
+        ),
+        BlocProvider(
+          create: (c) => SettingsCubit(c.read<SettingsRepository>()),
+        ),
+      ],
+      child: child,
     );
   }
 }

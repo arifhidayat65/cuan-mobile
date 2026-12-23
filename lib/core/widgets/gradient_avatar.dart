@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../theme/ledger_theme.dart';
 
@@ -16,8 +16,10 @@ class GradientAvatar extends StatelessWidget {
     this.size = 44,
     this.iconSize = 22,
     this.radius = 12,
-  }) : assert(gradient != null || color != null,
-            'Provide either gradient or color');
+  }) : assert(
+         gradient != null || color != null,
+         'Provide either gradient or color',
+       );
 
   final IconData icon;
   final Gradient? gradient;
@@ -35,13 +37,14 @@ class GradientAvatar extends StatelessWidget {
     this.size = 44,
     this.iconSize = 22,
     this.radius = 12,
-  })  : gradient = null,
-        color = null;
+  }) : gradient = null,
+       color = null;
 
   @override
   Widget build(BuildContext context) {
     final bg = color ?? LedgerTheme.surface2;
-    final fg = iconColor ??
+    final fg =
+        iconColor ??
         (gradient != null
             ? LedgerTheme.foregroundFor(gradient!)
             : LedgerTheme.foregroundForColor(bg));
@@ -53,11 +56,7 @@ class GradientAvatar extends StatelessWidget {
         color: gradient == null ? bg : null,
         borderRadius: BorderRadius.circular(radius),
       ),
-      child: Icon(
-        icon,
-        color: fg,
-        size: iconSize,
-      ),
+      child: Icon(icon, color: fg, size: iconSize),
     );
   }
 }

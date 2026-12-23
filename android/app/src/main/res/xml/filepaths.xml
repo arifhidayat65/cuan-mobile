@@ -1,5 +1,3 @@
-<?xml version="1.0" encoding="utf-8"?>
-<paths>
-    <!-- Backup JSON files live in <files>/app_flutter/backups/ -->
-    <files-path name="backups" path="app_flutter/backups/" />
+<paths xmlns:android="http://schemas.android.com/apk/res/android">
+    <cache-path name="backups" path="backups/" />
 </paths>

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../theme/ledger_theme.dart';
 
@@ -32,8 +32,7 @@ class ErrorStateCard extends StatelessWidget {
               height: 56,
               decoration: BoxDecoration(
                 color: LedgerTheme.surface2,
-                borderRadius:
-                    BorderRadius.circular(LedgerTheme.radiusAvatar),
+                borderRadius: BorderRadius.circular(LedgerTheme.radiusAvatar),
               ),
               child: Icon(
                 Icons.cloud_off_outlined,
@@ -43,7 +42,7 @@ class ErrorStateCard extends StatelessWidget {
             ),
             const SizedBox(height: 16),
             Text(
-              'Gagal memuat data',
+              'Could not load data',
               style: LedgerTheme.headlineMedium,
               textAlign: TextAlign.center,
             ),
@@ -51,9 +50,7 @@ class ErrorStateCard extends StatelessWidget {
             Text(
               message,
               textAlign: TextAlign.center,
-              style: LedgerTheme.bodyMedium.copyWith(
-                color: LedgerTheme.muted,
-              ),
+              style: LedgerTheme.bodyMedium.copyWith(color: LedgerTheme.muted),
             ),
             const SizedBox(height: 20),
             FilledButton(
@@ -62,7 +59,7 @@ class ErrorStateCard extends StatelessWidget {
                 foregroundColor: LedgerTheme.onAccent,
               ),
               onPressed: onRetry,
-              child: const Text('Coba lagi'),
+              child: const Text('Try again'),
             ),
           ],
         ),

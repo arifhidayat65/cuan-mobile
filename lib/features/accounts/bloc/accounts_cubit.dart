@@ -12,12 +12,14 @@ class AccountsCubit extends Cubit<AccountsState> {
   final AccountsRepository _repo;
 
   Future<void> load() async {
+    if (isClosed) return;
     emit(state.copyWith(status: AccountsStatus.loading));
     try {
       final accounts = await _repo.accounts();
-      emit(state.copyWith(status: AccountsStatus.loaded, accounts: accounts));
+      if (!isClosed)
+        emit(state.copyWith(status: AccountsStatus.loaded, accounts: accounts));
     } catch (e) {
-      emit(_asError(e));
+      if (!isClosed) emit(_asError(e));
     }
   }
 
@@ -36,7 +38,7 @@ class AccountsCubit extends Cubit<AccountsState> {
       await load();
       return true;
     } catch (e) {
-      emit(_asMutationError(e));
+      if (!isClosed) emit(_asMutationError(e));
       return false;
     }
   }
@@ -48,7 +50,7 @@ class AccountsCubit extends Cubit<AccountsState> {
       await load();
       return true;
     } catch (e) {
-      emit(_asMutationError(e));
+      if (!isClosed) emit(_asMutationError(e));
       return false;
     }
   }
@@ -95,10 +97,10 @@ class AccountsCubit extends Cubit<AccountsState> {
   /// Backend speaks English; map the known account-mutation errors to
   /// Indonesian. Unknown messages pass through untouched.
   static String _translateAccountError(String msg) => switch (msg) {
-        'Cannot delete an account with transactions. Reassign them first.' =>
-          'Akun tidak bisa dihapus karena masih ada transaksi.',
-        'Cannot delete the default account. Set another account as default first.' =>
-          'Akun utama tidak bisa dihapus. Jadikan akun lain sebagai utama dulu.',
-        _ => msg,
-      };
+    'Cannot delete an account with transactions. Reassign them first.' =>
+      'Move transactions to another account before deleting this one.',
+    'Cannot delete the default account. Set another account as default first.' =>
+      'Choose another default account before deleting this one.',
+    _ => msg,
+  };
 }

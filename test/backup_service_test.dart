@@ -52,18 +52,19 @@ void main() {
       await tmp.delete(recursive: true);
     });
 
-    test('file tetap tersimpan walau share sheet gagal dibuka', () async {
+    test('hapus salinan sementara jika berbagi gagal', () async {
       final tmp = await Directory.systemTemp.createTemp('backup_test');
       final service = BackupService(
         exportData: () async => {'transactions': []},
         documentsDir: () async => tmp,
-        shareFile: (_) async =>
-            throw PlatformException(code: 'SHARE_FAILED'),
+        shareFile: (_) async => throw PlatformException(code: 'SHARE_FAILED'),
       );
 
-      final result = await service.backup();
-
-      expect(await File(result.filePath).exists(), isTrue);
+      await expectLater(service.backup(), throwsA(isA<BackupException>()));
+      expect(
+        await tmp.list(recursive: true).where((e) => e is File).isEmpty,
+        isTrue,
+      );
 
       await tmp.delete(recursive: true);
     });

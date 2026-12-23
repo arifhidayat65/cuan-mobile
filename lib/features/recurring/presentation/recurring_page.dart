@@ -1,4 +1,13 @@
-import 'package:flutter/material.dart';
+import '../../../core/utils/rupiah.dart';
+import '../../activity/bloc/add_transaction_cubit.dart';
+import '../../activity/bloc/add_transaction_state.dart';
+import '../../activity/data/activity_repository.dart';
+import '../../activity/bloc/activity_cubit.dart';
+import '../../accounts/bloc/accounts_cubit.dart';
+import '../../budgets/bloc/budgets_cubit.dart';
+import '../../home/bloc/home_cubit.dart';
+
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../core/theme/ledger_theme.dart';
@@ -20,10 +29,10 @@ class RecurringPage extends StatelessWidget {
   const RecurringPage({super.key});
 
   static const _freqLabels = {
-    'daily': 'Harian',
-    'weekly': 'Mingguan',
-    'monthly': 'Bulanan',
-    'yearly': 'Tahunan',
+    'daily': 'Daily',
+    'weekly': 'Weekly',
+    'monthly': 'Monthly',
+    'yearly': 'Yearly',
   };
 
   @override
@@ -36,23 +45,31 @@ class RecurringPage extends StatelessWidget {
           backgroundColor: LedgerTheme.bg,
           elevation: 0,
           title: Text(
-            'Transaksi Berulang',
+            'Recurring transactions',
             style: LedgerTheme.displaySerif(26),
           ),
           actions: [
             Builder(
               builder: (ctx) => IconButton(
-                tooltip: 'Generate sekarang',
+                tooltip: 'Run now',
                 icon: const Icon(Icons.refresh),
                 onPressed: () async {
                   final n = await ctx.read<RecurringCubit>().generateNow();
                   if (ctx.mounted) {
+                    if (n != null && n > 0) {
+                      ctx.read<HomeCubit>().load();
+                      ctx.read<ActivityCubit>().load();
+                      ctx.read<AccountsCubit>().load();
+                      ctx.read<BudgetsCubit>().load();
+                    }
                     ScaffoldMessenger.of(ctx).showSnackBar(
                       SnackBar(
                         content: Text(
-                          n > 0
-                              ? '$n transaksi dibuat'
-                              : 'Tidak ada yang jatuh tempo',
+                          n == null
+                              ? 'Cannot check schedules. Review your history before trying again.'
+                              : n > 0
+                              ? 'Transactions created: $n'
+                              : 'Nothing due',
                         ),
                       ),
                     );
@@ -63,9 +80,7 @@ class RecurringPage extends StatelessWidget {
           ],
         ),
         floatingActionButton: Builder(
-          builder: (ctx) => LedgerFab(
-            onPressed: () => _showCreateSheet(ctx),
-          ),
+          builder: (ctx) => LedgerFab(onPressed: () => _showCreateSheet(ctx)),
         ),
         body: BlocConsumer<RecurringCubit, RecurringState>(
           listenWhen: (prev, curr) =>
@@ -76,7 +91,7 @@ class RecurringPage extends StatelessWidget {
           builder: (context, state) {
             if (state.status == RecurringStatus.loading ||
                 state.status == RecurringStatus.initial) {
-              return const Center(
+              return Center(
                 child: CircularProgressIndicator(color: LedgerTheme.accent),
               );
             }
@@ -89,9 +104,8 @@ class RecurringPage extends StatelessWidget {
             if (state.items.isEmpty) {
               return EmptyState(
                 icon: Icons.repeat,
-                message:
-                    'Belum ada transaksi berulang.\nTambahkan gaji, langganan, atau cicilan.',
-                actionLabel: 'Tambah',
+                message: 'No recurring transactions yet.\nAdd a paycheck, subscription, or loan payment.',
+                actionLabel: 'Add',
                 onAction: () => _showCreateSheet(context),
               );
             }
@@ -100,7 +114,7 @@ class RecurringPage extends StatelessWidget {
               itemCount: state.items.length,
               itemBuilder: (_, i) {
                 final r = state.items[i];
-                final active = (r['isActive'] as num?)?.toInt() == 1;
+                final active = r['isActive'] == true || r['isActive'] == 1;
                 final isIncome = r['type'] == 'income';
                 return FadeIn(
                   delay: Duration(milliseconds: (i % 8) * 40),
@@ -111,42 +125,58 @@ class RecurringPage extends StatelessWidget {
                       alignment: Alignment.centerRight,
                       padding: EdgeInsets.only(right: 20),
                       decoration: BoxDecoration(
-                        color: LedgerTheme.rose.withValues(alpha: 0.2),
+                        color: LedgerTheme.expense.withValues(alpha: 0.2),
                         borderRadius: BorderRadius.circular(16),
                       ),
-                      child:
-                          Icon(Icons.delete_outline, color: LedgerTheme.rose),
+                      child: Icon(
+                        Icons.delete_outline,
+                        color: LedgerTheme.expense,
+                      ),
                     ),
                     confirmDismiss: (_) async {
-                      return await showDialog<bool>(
+                      final confirmed =
+                          await showDialog<bool>(
                             context: context,
                             builder: (_) => AlertDialog(
                               backgroundColor: LedgerTheme.surface,
-                              title: Text('Hapus?',
-                                  style: LedgerTheme.displaySerif(22)),
-                              content:
-                                  Text('Hapus "${r['description']}" permanen?'),
+                              title: Text(
+                                'Delete?',
+                                style: LedgerTheme.displaySerif(22),
+                              ),
+                              content: Text(
+                                'Delete "${r['description']}" permanently?',
+                              ),
                               actions: [
                                 TextButton(
                                   onPressed: () =>
                                       Navigator.pop(context, false),
-                                  child: Text('Batal'),
+                                  child: Text('Cancel'),
                                 ),
                                 TextButton(
                                   onPressed: () => Navigator.pop(context, true),
-                                  child: const Text(
-                                    'Hapus',
-                                    style: TextStyle(color: LedgerTheme.rose),
+                                  child: Text(
+                                    'Delete',
+                                    style: TextStyle(
+                                      color: LedgerTheme.expense,
+                                    ),
                                   ),
                                 ),
                               ],
                             ),
                           ) ??
                           false;
+                      if (!confirmed || !context.mounted) return false;
+                      final removed = await context
+                          .read<RecurringCubit>()
+                          .remove(r['id'] as String);
+                      if (!removed && context.mounted)
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                            content: Text('Could not delete schedule.'),
+                          ),
+                        );
+                      return false;
                     },
-                    onDismissed: (_) => context
-                        .read<RecurringCubit>()
-                        .remove(r['id'] as String),
                     child: Container(
                       margin: EdgeInsets.only(bottom: 10),
                       padding: const EdgeInsets.all(14),
@@ -187,10 +217,19 @@ class RecurringPage extends StatelessWidget {
                           ),
                           Switch(
                             value: active,
-                            activeThumbColor: LedgerTheme.accent,
-                            onChanged: (v) => context
-                                .read<RecurringCubit>()
-                                .toggleActive(r['id'] as String, v),
+                            activeThumbColor: LedgerTheme.onAccent,
+                            activeTrackColor: LedgerTheme.accent,
+                            onChanged: (v) async {
+                              final changed = await context
+                                  .read<RecurringCubit>()
+                                  .toggleActive(r['id'] as String, v);
+                              if (!changed && context.mounted)
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  const SnackBar(
+                                    content: Text('Could not update schedule.'),
+                                  ),
+                                );
+                            },
                           ),
                         ],
                       ),
@@ -215,6 +254,9 @@ class RecurringPage extends StatelessWidget {
         providers: [
           BlocProvider.value(value: context.read<RecurringCubit>()),
           BlocProvider(create: (_) => RecurringFormCubit()),
+          BlocProvider(
+            create: (_) => AddTransactionCubit(ActivityRepository())..load(),
+          ),
         ],
         child: const _CreateRecurringSheet(),
       ),
@@ -230,6 +272,9 @@ class _CreateRecurringSheet extends StatefulWidget {
 }
 
 class _CreateRecurringSheetState extends State<_CreateRecurringSheet> {
+  int? categoryId;
+  String? accountId;
+  bool saving = false;
   late final TextEditingController _descCtrl;
   late final TextEditingController _amountCtrl;
 
@@ -252,7 +297,7 @@ class _CreateRecurringSheetState extends State<_CreateRecurringSheet> {
   @override
   Widget build(BuildContext context) {
     return BlocBuilder<RecurringFormCubit, RecurringFormState>(
-      builder: (context, form) => Padding(
+      builder: (context, form) => SingleChildScrollView(
         padding: EdgeInsets.only(
           left: 20,
           right: 20,
@@ -275,14 +320,14 @@ class _CreateRecurringSheetState extends State<_CreateRecurringSheet> {
             ),
             const SizedBox(height: 16),
             Text(
-              'Transaksi Berulang Baru',
+              'New recurring transaction',
               style: LedgerTheme.displaySerif(22),
             ),
             const SizedBox(height: 16),
             SegmentedButton<String>(
               segments: const [
-                ButtonSegment(value: 'expense', label: Text('Keluar')),
-                ButtonSegment(value: 'income', label: Text('Masuk')),
+                ButtonSegment(value: 'expense', label: Text('Expenses')),
+                ButtonSegment(value: 'income', label: Text('Income')),
               ],
               selected: {form.type},
               onSelectionChanged: (s) =>
@@ -292,7 +337,7 @@ class _CreateRecurringSheetState extends State<_CreateRecurringSheet> {
             TextField(
               controller: _descCtrl,
               decoration: const InputDecoration(
-                labelText: 'Deskripsi (mis. Gaji, Netflix)',
+                labelText: 'Description (e.g., Salary, Netflix)',
                 border: OutlineInputBorder(),
               ),
             ),
@@ -301,24 +346,82 @@ class _CreateRecurringSheetState extends State<_CreateRecurringSheet> {
               controller: _amountCtrl,
               keyboardType: TextInputType.number,
               decoration: const InputDecoration(
-                labelText: 'Nominal (Rp)',
+                labelText: 'Amount (IDR)',
                 border: OutlineInputBorder(),
               ),
             ),
             const SizedBox(height: 12),
+            BlocBuilder<AddTransactionCubit, AddTransactionState>(
+              builder: (context, state) {
+                if (state.status == AddTransactionStatus.failure)
+                  return TextButton(
+                    onPressed: context.read<AddTransactionCubit>().load,
+                    child: const Text('Reload categories and accounts'),
+                  );
+                if (state.status != AddTransactionStatus.ready)
+                  return const LinearProgressIndicator();
+                if (state.categories.isEmpty || state.accounts.isEmpty)
+                  return const Text('Set up categories and accounts first.');
+                return Column(
+                  children: [
+                    DropdownButtonFormField<int>(
+                      isExpanded: true,
+                      initialValue: categoryId,
+                      decoration: const InputDecoration(labelText: 'Category'),
+                      items: state.categories
+                          .map(
+                            (c) => DropdownMenuItem(
+                              value: (c['id'] as num).toInt(),
+                              child: Text(
+                                '${c["label"] ?? c["name"]}',
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                          )
+                          .toList(),
+                      onChanged: saving
+                          ? null
+                          : (v) => setState(() => categoryId = v),
+                    ),
+                    const SizedBox(height: 12),
+                    DropdownButtonFormField<String>(
+                      isExpanded: true,
+                      initialValue: accountId,
+                      decoration: const InputDecoration(labelText: 'Account'),
+                      items: state.accounts
+                          .map(
+                            (a) => DropdownMenuItem(
+                              value: a['id'] as String,
+                              child: Text(
+                                '${a["name"]}',
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                          )
+                          .toList(),
+                      onChanged: saving
+                          ? null
+                          : (v) => setState(() => accountId = v),
+                    ),
+                    const SizedBox(height: 12),
+                  ],
+                );
+              },
+            ),
             DropdownButtonFormField<String>(
               initialValue: form.frequency,
               decoration: const InputDecoration(
-                labelText: 'Frekuensi',
+                labelText: 'Frequency',
                 border: OutlineInputBorder(),
               ),
               items: RecurringPage._freqLabels.entries
-                  .map((e) =>
-                      DropdownMenuItem(value: e.key, child: Text(e.value)))
+                  .map(
+                    (e) => DropdownMenuItem(value: e.key, child: Text(e.value)),
+                  )
                   .toList(),
-              onChanged: (v) => context
-                  .read<RecurringFormCubit>()
-                  .setFrequency(v ?? 'monthly'),
+              onChanged: (v) => context.read<RecurringFormCubit>().setFrequency(
+                v ?? 'monthly',
+              ),
             ),
             const SizedBox(height: 20),
             SizedBox(
@@ -329,32 +432,65 @@ class _CreateRecurringSheetState extends State<_CreateRecurringSheet> {
                   backgroundColor: LedgerTheme.accent,
                   foregroundColor: LedgerTheme.onAccent,
                 ),
-                onPressed: () async {
-                  final desc = _descCtrl.text.trim();
-                  final amount = _amountCtrl.text.trim();
-                  if (desc.isEmpty || amount.isEmpty) return;
-                  final ok = await context.read<RecurringCubit>().create(
-                        type: form.type,
-                        amount: amount,
-                        categoryId: 1,
-                        description: desc,
-                        frequency: form.frequency,
-                        startDate:
-                            DateTime.now().toIso8601String().split('T').first,
-                      );
-                  if (context.mounted) {
-                    Navigator.pop(context);
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        content: Text(ok ? 'Berhasil ditambahkan' : 'Gagal'),
-                      ),
-                    );
-                  }
-                },
-                child: Text('Simpan',
-                    // Inherits foregroundColor (onAccent) from the button
-                    // style — explicit text color would break contrast.
-                    style: TextStyle(fontWeight: FontWeight.w700)),
+                onPressed: saving
+                    ? null
+                    : () async {
+                        final desc = _descCtrl.text.trim();
+                        final nominal = parseRupiah(_amountCtrl.text);
+                        if (nominal == null) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content: Text(
+                                'Enter a whole rupiah amount, such as 25000.',
+                              ),
+                            ),
+                          );
+                          return;
+                        }
+                        final amount = nominal.toString();
+                        if (desc.isEmpty ||
+                            categoryId == null ||
+                            accountId == null) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content: Text(
+                                'Enter a description, category, and account.',
+                              ),
+                            ),
+                          );
+                          return;
+                        }
+                        setState(() => saving = true);
+                        final ok = await context.read<RecurringCubit>().create(
+                          type: form.type,
+                          amount: amount,
+                          categoryId: categoryId!,
+                          accountId: accountId,
+                          description: desc,
+                          frequency: form.frequency,
+                          startDate: DateTime.now()
+                              .toIso8601String()
+                              .split('T')
+                              .first,
+                        );
+                        if (context.mounted) {
+                          setState(() => saving = false);
+                          if (ok) Navigator.pop(context);
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text(
+                                ok ? 'Added successfully' : 'Cannot save schedule. Check your connection.',
+                              ),
+                            ),
+                          );
+                        }
+                      },
+                child: Text(
+                  'Save',
+                  // Inherits foregroundColor (onAccent) from the button
+                  // style — explicit text color would break contrast.
+                  style: TextStyle(fontWeight: FontWeight.w700),
+                ),
               ),
             ),
           ],

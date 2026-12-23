@@ -24,13 +24,13 @@ import 'package:flutter_test/flutter_test.dart';
 
 /// Repositories that always throw — simulating a failed load.
 DioException _dio401() => DioException(
-      requestOptions: RequestOptions(path: '/x'),
-      type: DioExceptionType.badResponse,
-      response: Response(
-        requestOptions: RequestOptions(path: '/x'),
-        statusCode: 401,
-      ),
-    );
+  requestOptions: RequestOptions(path: '/x'),
+  type: DioExceptionType.badResponse,
+  response: Response(
+    requestOptions: RequestOptions(path: '/x'),
+    statusCode: 401,
+  ),
+);
 
 class _ThrowingHomeRepo extends HomeRepository {
   _ThrowingHomeRepo(this.error);
@@ -159,7 +159,7 @@ void main() {
       await cubit.load();
       expect(cubit.state.status, HomeStatus.error);
       expect(cubit.state.sessionExpired, isTrue);
-      expect(cubit.state.errorMessage, contains('Sesi'));
+      expect(cubit.state.errorMessage, contains('Session'));
       await cubit.close();
     });
 

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -27,21 +27,18 @@ class OnboardingScreen extends StatelessWidget {
   static const _pages = [
     _OnboardData(
       icon: Icons.auto_awesome,
-      title: 'Catat dengan Chat AI',
-      desc:
-          'Ceritakan pengeluaranmu dengan bahasa sehari-hari, AI otomatis mencatatnya ke kategori yang tepat.',
+      title: 'Record with AI chat',
+      desc: 'Describe your spending in your own words. Cuan records it in the appropriate category.',
     ),
     _OnboardData(
       icon: Icons.pie_chart_outline,
-      title: 'Budget Terkendali',
-      desc:
-          'Atur budget bulanan per kategori dan dapatkan peringatan sebelum kebablasan.',
+      title: 'Manage your budget',
+      desc: 'Set monthly category limits and track your spending.',
     ),
     _OnboardData(
       icon: Icons.insights_outlined,
-      title: 'Insight Proaktif',
-      desc:
-          'AI memantau pola pengeluaranmu dan memberi saran hemat yang realistis.',
+      title: 'Spending insights',
+      desc: 'Review your spending patterns and find ways to save.',
     ),
   ];
 
@@ -66,9 +63,10 @@ class OnboardingScreen extends StatelessWidget {
                   child: TextButton(
                     onPressed: _finish,
                     child: Text(
-                      'Lewati',
-                      style: LedgerTheme.bodyMedium
-                          .copyWith(color: LedgerTheme.muted),
+                      'Skip',
+                      style: LedgerTheme.bodyMedium.copyWith(
+                        color: LedgerTheme.muted,
+                      ),
                     ),
                   ),
                 ),
@@ -129,7 +127,7 @@ class OnboardingScreen extends StatelessWidget {
                           ),
                         ),
                         child: Text(
-                          page < _pages.length - 1 ? 'Lanjut' : 'Mulai',
+                          page < _pages.length - 1 ? 'Continue' : 'Start',
                           style: const TextStyle(
                             fontWeight: FontWeight.w700,
                             fontSize: 16,
@@ -174,7 +172,7 @@ class _OnboardPage extends StatelessWidget {
           // Single brand treatment — one identity, not rainbow.
           GradientAvatar(
             icon: data.icon,
-            gradient: LedgerTheme.accentGradient,
+            color: LedgerTheme.accent,
             size: 120,
             iconSize: 56,
             radius: 60,

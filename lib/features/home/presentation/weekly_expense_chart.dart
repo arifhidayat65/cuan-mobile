@@ -1,4 +1,6 @@
-import 'package:flutter/material.dart';
+import '../../settings/presentation/personalization.dart';
+
+import 'package:material_ui/material_ui.dart';
 
 import '../../../core/theme/ledger_theme.dart';
 import '../../../core/utils/format.dart';
@@ -33,6 +35,24 @@ class WeeklyExpenseChart extends StatelessWidget {
     final maxVal = totals.fold<double>(0, (a, b) => a > b ? a : b);
     if (maxVal <= 0) return const SizedBox.shrink();
 
+    if (dashboard.compact)
+      return Column(
+        children: [
+          for (final (i, value) in totals.indexed)
+            if (value > 0)
+              ListTile(
+                dense: true,
+                title: Text(
+                  DateTime.now()
+                      .subtract(Duration(days: 6 - i))
+                      .toIso8601String()
+                      .split('T')
+                      .first,
+                ),
+                trailing: Text(idr(value)),
+              ),
+        ],
+      );
     return Container(
       padding: EdgeInsets.all(16),
       decoration: BoxDecoration(
@@ -44,11 +64,12 @@ class WeeklyExpenseChart extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'Pengeluaran 7 hari',
+            '7-day spending',
             style: TextStyle(
-                color: LedgerTheme.text,
-                fontWeight: FontWeight.w700,
-                fontSize: 14),
+              color: LedgerTheme.text,
+              fontWeight: FontWeight.w700,
+              fontSize: 14,
+            ),
           ),
           const SizedBox(height: 16),
           SizedBox(
@@ -67,11 +88,14 @@ class WeeklyExpenseChart extends StatelessWidget {
                       mainAxisAlignment: MainAxisAlignment.end,
                       children: [
                         if (value > 0)
-                          Text(
-                            idrCompact(value),
-                            style: TextStyle(
-                              fontSize: 9,
-                              color: LedgerTheme.muted,
+                          FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(
+                              idrCompact(value),
+                              style: TextStyle(
+                                fontSize: 9,
+                                color: LedgerTheme.muted,
+                              ),
                             ),
                           ),
                         SizedBox(height: 4),
@@ -82,14 +106,11 @@ class WeeklyExpenseChart extends StatelessWidget {
                               heightFactor: ratio.clamp(0.04, 1.0),
                               child: Container(
                                 decoration: BoxDecoration(
-                                  // Today: brand accent. Others: quiet surface.
-                                  // Data-first — no decorative purple bars.
-                                  gradient: isToday
-                                      ? LedgerTheme.accentGradient
-                                      : null,
-                                  color: isToday
-                                      ? null
-                                      : LedgerTheme.surface2,
+                                  color: value == 0
+                                      ? Colors.transparent
+                                      : isToday
+                                      ? LedgerTheme.accent
+                                      : LedgerTheme.chartBar,
                                   borderRadius: BorderRadius.circular(6),
                                 ),
                               ),
@@ -98,14 +119,23 @@ class WeeklyExpenseChart extends StatelessWidget {
                         ),
                         SizedBox(height: 6),
                         Text(
-                          ['S', 'S', 'R', 'K', 'J', 'S', 'M'][date.weekday % 7],
+                          [
+                            'Mon',
+                            'Tue',
+                            'Wed',
+                            'Thu',
+                            'Fri',
+                            'Sat',
+                            'Sun',
+                          ][date.weekday - 1],
                           style: TextStyle(
                             fontSize: 10,
                             color: isToday
                                 ? LedgerTheme.accent
                                 : LedgerTheme.muted,
-                            fontWeight:
-                                isToday ? FontWeight.w700 : FontWeight.w400,
+                            fontWeight: isToday
+                                ? FontWeight.w700
+                                : FontWeight.w400,
                           ),
                         ),
                       ],

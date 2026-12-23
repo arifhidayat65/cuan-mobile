@@ -24,7 +24,7 @@ class _FakeActivityRepository extends ActivityRepository {
   Future<List<Map<String, dynamic>>> accounts() async {
     if (failLoad) throw Exception('offline');
     return [
-      {'id': 'acc-1', 'name': 'Tunai'},
+      {'id': 'acc-1', 'name': 'Cash'},
       {'id': 'acc-2', 'name': 'E-Wallet'},
     ];
   }
@@ -146,29 +146,32 @@ void main() {
       await cubit.close();
     });
 
-    test('submit rejects missing category/account without calling API', () async {
-      final repo = _FakeActivityRepository();
-      final cubit = _cubit(repo);
-      await cubit.load();
-      var ok = await cubit.submit(
-        amountText: '25000',
-        categoryId: null,
-        accountId: 'acc-1',
-        description: null,
-        date: '2026-10-16',
-      );
-      expect(ok, isFalse);
-      ok = await cubit.submit(
-        amountText: '25000',
-        categoryId: 2,
-        accountId: null,
-        description: null,
-        date: '2026-10-16',
-      );
-      expect(ok, isFalse);
-      expect(repo.calls, isEmpty);
-      await cubit.close();
-    });
+    test(
+      'submit rejects missing category/account without calling API',
+      () async {
+        final repo = _FakeActivityRepository();
+        final cubit = _cubit(repo);
+        await cubit.load();
+        var ok = await cubit.submit(
+          amountText: '25000',
+          categoryId: null,
+          accountId: 'acc-1',
+          description: null,
+          date: '2026-10-16',
+        );
+        expect(ok, isFalse);
+        ok = await cubit.submit(
+          amountText: '25000',
+          categoryId: 2,
+          accountId: null,
+          description: null,
+          date: '2026-10-16',
+        );
+        expect(ok, isFalse);
+        expect(repo.calls, isEmpty);
+        await cubit.close();
+      },
+    );
 
     test('submit calls API with correct params and succeeds', () async {
       final repo = _FakeActivityRepository();

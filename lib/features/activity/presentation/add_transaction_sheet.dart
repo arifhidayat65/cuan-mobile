@@ -1,4 +1,9 @@
-import 'package:flutter/material.dart';
+import 'entry_tools.dart';
+import '../data/local_ledger.dart';
+import '../data/ledger_report.dart';
+import '../../../core/utils/rupiah.dart';
+
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../core/theme/ledger_theme.dart';
@@ -9,9 +14,10 @@ import '../bloc/add_transaction_state.dart';
 /// Bottom sheet: manual add-transaction form (Task 13 — QA audit MEDIUM).
 /// Opens from the Activity page FAB; returns true when a transaction was saved.
 class AddTransactionSheet extends StatelessWidget {
-  const AddTransactionSheet({super.key});
+  const AddTransactionSheet({super.key, this.draft});
+  final Entry? draft;
 
-  static Future<bool> show(BuildContext context) async {
+  static Future<bool> show(BuildContext context, {Entry? draft}) async {
     final saved = await showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
@@ -21,25 +27,37 @@ class AddTransactionSheet extends StatelessWidget {
       ),
       builder: (_) => BlocProvider(
         create: (_) => AddTransactionCubit(ActivityRepository())..load(),
-        child: const AddTransactionSheet(),
+        child: AddTransactionSheet(draft: draft),
       ),
     );
     return saved == true;
   }
 
   @override
-  Widget build(BuildContext context) => const _AddTransactionForm();
+  Widget build(BuildContext context) => _AddTransactionForm(draft);
 }
 
 const _months = [
-  '', 'Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun',
-  'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des',
+  '',
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'May',
+  'Jun',
+  'Jul',
+  'Aug',
+  'Sep',
+  'Oct',
+  'Nov',
+  'Dec',
 ];
 
-String _formatDate(DateTime d) => '${d.day} ${_months[d.month]} ${d.year}';
+String _formatDate(DateTime d) => '${_months[d.month]} ${d.day}, ${d.year}';
 
 class _AddTransactionForm extends StatefulWidget {
-  const _AddTransactionForm();
+  const _AddTransactionForm(this.draft);
+  final Entry? draft;
 
   @override
   State<_AddTransactionForm> createState() => _AddTransactionFormState();
@@ -52,6 +70,52 @@ class _AddTransactionFormState extends State<_AddTransactionForm> {
   String? _accountId;
   DateTime _date = DateTime.now();
 
+  bool localBusy = false;
+  @override
+  void initState() {
+    super.initState();
+    final row = widget.draft;
+    if (row != null) {
+      _amount.text = amountOf(row).toInt().toString();
+      _description.text = row['description']?.toString() ?? '';
+      _date = DateTime.tryParse(dayOf(row)) ?? DateTime.now();
+      context.read<AddTransactionCubit>().setType(
+        row['type'] == 'income' ? 'income' : 'expense',
+      );
+    }
+  }
+
+  Future<void> _draft() async {
+    final value = parseRupiah(_amount.text);
+    if (value == null) {
+      notice(context, 'Enter a valid amount.');
+      return;
+    }
+    final type = context.read<AddTransactionCubit>().state.type;
+    setState(() => localBusy = true);
+    try {
+      final user = await LocalLedger.owner();
+      final rows = await LocalLedger.drafts(user);
+      rows.add({
+        'amount': value,
+        'description': _description.text,
+        'type': type,
+        'date': _date.toIso8601String().split('T').first,
+        'accountId': _accountId,
+        'categoryId': _categoryId,
+      });
+      await LocalLedger.store(user, rows);
+      if (mounted) {
+        notice(context, 'Saved to offline drafts.');
+        Navigator.pop(context, false);
+      }
+    } catch (_) {
+      notice(context, 'Could not save draft. Sign in online first.');
+    } finally {
+      if (mounted) setState(() => localBusy = false);
+    }
+  }
+
   @override
   void dispose() {
     _amount.dispose();
@@ -60,20 +124,8 @@ class _AddTransactionFormState extends State<_AddTransactionForm> {
   }
 
   Future<void> _pickDate() async {
-    final picked = await showDatePicker(
-      context: context,
-      initialDate: _date,
-      firstDate: DateTime(2020),
-      lastDate: DateTime.now(),
-      builder: (context, child) => Theme(
-        data: Theme.of(context).copyWith(
-          colorScheme: ColorScheme.fromSeed(seedColor: LedgerTheme.accent)
-              .copyWith(primary: LedgerTheme.accent),
-        ),
-        child: child!,
-      ),
-    );
-    if (picked != null) setState(() => _date = picked);
+    final picked = await showTransactionDatePicker(context, _date);
+    if (mounted && picked != null) setState(() => _date = picked);
   }
 
   Future<void> _save() async {
@@ -100,7 +152,7 @@ class _AddTransactionFormState extends State<_AddTransactionForm> {
             !categories.any((c) => (c['id'] as num).toInt() == _categoryId)) {
           _categoryId = null;
         }
-        return Padding(
+        return SingleChildScrollView(
           padding: EdgeInsets.only(
             left: 20,
             right: 20,
@@ -122,7 +174,25 @@ class _AddTransactionFormState extends State<_AddTransactionForm> {
                 ),
               ),
               const SizedBox(height: 16),
-              Text('Tambah transaksi', style: LedgerTheme.displaySerif(22)),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      widget.draft == null ? 'Add transaction' : 'Review draft',
+                      style: LedgerTheme.displaySerif(22),
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: 'Scan receipt total',
+                    icon: const Icon(Icons.document_scanner_outlined),
+                    onPressed: () => scanReceipt(context, _amount),
+                  ),
+                ],
+              ),
+              if (widget.draft != null)
+                Text(
+                  'Select an account and category for ${categoryOf(widget.draft!)}',
+                ),
               const SizedBox(height: 16),
               _TypeToggle(
                 type: state.type,
@@ -139,14 +209,16 @@ class _AddTransactionFormState extends State<_AddTransactionForm> {
                   fontFeatures: const [FontFeature.tabularFigures()],
                 ),
                 decoration: InputDecoration(
-                  hintText: 'Nominal (Rp)',
-                  prefixIcon:
-                      Icon(Icons.payments_outlined, color: LedgerTheme.muted),
+                  hintText: 'Amount (IDR)',
+                  prefixIcon: Icon(
+                    Icons.payments_outlined,
+                    color: LedgerTheme.muted,
+                  ),
                 ),
               ),
               const SizedBox(height: 12),
               if (state.status == AddTransactionStatus.loading)
-                const Center(
+                Center(
                   child: Padding(
                     padding: EdgeInsets.symmetric(vertical: 12),
                     child: CircularProgressIndicator(color: LedgerTheme.accent),
@@ -155,38 +227,45 @@ class _AddTransactionFormState extends State<_AddTransactionForm> {
               else ...[
                 DropdownButtonFormField<int>(
                   // ignore: deprecated_member_use — consistent with budgets sheet
+                  isExpanded: true,
                   initialValue: _categoryId,
                   items: categories
-                      .map((c) => DropdownMenuItem<int>(
-                            value: (c['id'] as num).toInt(),
-                            child: Text(
-                              (c['label'] as String?) ??
-                                  (c['name'] as String?) ??
-                                  '-',
-                              style: TextStyle(color: LedgerTheme.text),
-                            ),
-                          ))
+                      .map(
+                        (c) => DropdownMenuItem<int>(
+                          value: (c['id'] as num).toInt(),
+                          child: Text(
+                            (c['label'] as String?) ??
+                                (c['name'] as String?) ??
+                                '-',
+                            style: TextStyle(color: LedgerTheme.text),
+                          ),
+                        ),
+                      )
                       .toList(),
                   onChanged: (v) => setState(() => _categoryId = v),
-                  decoration:
-                      const InputDecoration(hintText: 'Pilih kategori'),
+                  decoration: const InputDecoration(
+                    hintText: 'Choose category',
+                  ),
                   dropdownColor: LedgerTheme.surface2,
                 ),
                 const SizedBox(height: 12),
                 DropdownButtonFormField<String>(
                   // ignore: deprecated_member_use — consistent with budgets sheet
+                  isExpanded: true,
                   initialValue: _accountId,
                   items: state.accounts
-                      .map((a) => DropdownMenuItem<String>(
-                            value: a['id'] as String,
-                            child: Text(
-                              (a['name'] as String?) ?? '-',
-                              style: TextStyle(color: LedgerTheme.text),
-                            ),
-                          ))
+                      .map(
+                        (a) => DropdownMenuItem<String>(
+                          value: a['id'] as String,
+                          child: Text(
+                            (a['name'] as String?) ?? '-',
+                            style: TextStyle(color: LedgerTheme.text),
+                          ),
+                        ),
+                      )
                       .toList(),
                   onChanged: (v) => setState(() => _accountId = v),
-                  decoration: const InputDecoration(hintText: 'Pilih akun'),
+                  decoration: const InputDecoration(hintText: 'Choose account'),
                   dropdownColor: LedgerTheme.surface2,
                 ),
               ],
@@ -195,8 +274,10 @@ class _AddTransactionFormState extends State<_AddTransactionForm> {
                 onTap: _pickDate,
                 borderRadius: BorderRadius.circular(12),
                 child: Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 14,
+                  ),
                   decoration: BoxDecoration(
                     color: LedgerTheme.surface2,
                     borderRadius: BorderRadius.circular(12),
@@ -204,13 +285,19 @@ class _AddTransactionFormState extends State<_AddTransactionForm> {
                   ),
                   child: Row(
                     children: [
-                      Icon(Icons.calendar_today_outlined,
-                          color: LedgerTheme.muted, size: 20),
+                      Icon(
+                        Icons.calendar_today_outlined,
+                        color: LedgerTheme.muted,
+                        size: 20,
+                      ),
                       const SizedBox(width: 12),
                       Text(_formatDate(_date), style: LedgerTheme.bodyMedium),
                       const Spacer(),
-                      Icon(Icons.chevron_right,
-                          color: LedgerTheme.muted, size: 20),
+                      Icon(
+                        Icons.chevron_right,
+                        color: LedgerTheme.muted,
+                        size: 20,
+                      ),
                     ],
                   ),
                 ),
@@ -220,16 +307,35 @@ class _AddTransactionFormState extends State<_AddTransactionForm> {
                 controller: _description,
                 style: LedgerTheme.bodyMedium,
                 decoration: InputDecoration(
-                  hintText: 'Catatan (opsional)',
-                  prefixIcon:
-                      Icon(Icons.note_outlined, color: LedgerTheme.muted),
+                  hintText: 'Note (optional)',
+                  prefixIcon: Icon(
+                    Icons.note_outlined,
+                    color: LedgerTheme.muted,
+                  ),
                 ),
               ),
+              if (widget.draft == null)
+                TextButton.icon(
+                  icon: const Icon(Icons.cloud_off),
+                  label: const Text('Save offline draft'),
+                  onPressed:
+                      localBusy || state.status == AddTransactionStatus.saving
+                      ? null
+                      : _draft,
+                ),
+              if (state.status == AddTransactionStatus.failure &&
+                  (state.categories.isEmpty || state.accounts.isEmpty))
+                TextButton(
+                  onPressed: context.read<AddTransactionCubit>().load,
+                  child: const Text('Reload categories and accounts'),
+                ),
               if (state.errorMessage != null) ...[
                 const SizedBox(height: 12),
                 Text(
                   state.errorMessage!,
-                  style: LedgerTheme.caption.copyWith(color: LedgerTheme.expense),
+                  style: LedgerTheme.caption.copyWith(
+                    color: LedgerTheme.expense,
+                  ),
                 ),
               ],
               const SizedBox(height: 20),
@@ -238,10 +344,12 @@ class _AddTransactionFormState extends State<_AddTransactionForm> {
                 height: 52,
                 child: FilledButton(
                   onPressed:
-                      state.status == AddTransactionStatus.saving ? null : _save,
+                      localBusy || state.status == AddTransactionStatus.saving
+                      ? null
+                      : _save,
                   style: FilledButton.styleFrom(
                     backgroundColor: LedgerTheme.accent,
-                    foregroundColor: LedgerTheme.bg,
+                    foregroundColor: LedgerTheme.onAccent,
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(16),
                     ),
@@ -252,13 +360,15 @@ class _AddTransactionFormState extends State<_AddTransactionForm> {
                           height: 22,
                           child: CircularProgressIndicator(
                             strokeWidth: 2.5,
-                            color: LedgerTheme.bg,
+                            color: LedgerTheme.onAccent,
                           ),
                         )
                       : const Text(
-                          'Simpan',
+                          'Save',
                           style: TextStyle(
-                              fontWeight: FontWeight.w600, fontSize: 16),
+                            fontWeight: FontWeight.w600,
+                            fontSize: 16,
+                          ),
                         ),
                 ),
               ),
@@ -288,8 +398,13 @@ class _TypeToggle extends StatelessWidget {
       ),
       child: Row(
         children: [
-          _option('expense', 'Keluar', Icons.arrow_downward, LedgerTheme.expense),
-          _option('income', 'Masuk', Icons.arrow_upward, LedgerTheme.income),
+          _option(
+            'expense',
+            'Expenses',
+            Icons.arrow_downward,
+            LedgerTheme.expense,
+          ),
+          _option('income', 'Income', Icons.arrow_upward, LedgerTheme.income),
         ],
       ),
     );
@@ -309,9 +424,7 @@ class _TypeToggle extends StatelessWidget {
           child: Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(icon,
-                  size: 16,
-                  color: active ? LedgerTheme.accent : LedgerTheme.muted),
+              Icon(icon, size: 16, color: active ? color : LedgerTheme.muted),
               const SizedBox(width: 6),
               Text(
                 label,
@@ -327,3 +440,13 @@ class _TypeToggle extends StatelessWidget {
     );
   }
 }
+
+Future<DateTime?> showTransactionDatePicker(
+  BuildContext context,
+  DateTime initial,
+) => showDatePicker(
+  context: context,
+  initialDate: initial,
+  firstDate: DateTime(2020),
+  lastDate: DateTime.now(),
+);

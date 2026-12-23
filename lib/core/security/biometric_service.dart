@@ -26,6 +26,8 @@ class BiometricService {
   Future<bool> get isAvailable async {
     try {
       return await _auth.canCheckBiometrics && await _auth.isDeviceSupported();
+    } on LocalAuthException {
+      return false;
     } on PlatformException {
       return false;
     }
@@ -35,6 +37,8 @@ class BiometricService {
   Future<List<BiometricType>> get availableTypes async {
     try {
       return await _auth.getAvailableBiometrics();
+    } on LocalAuthException {
+      return [];
     } on PlatformException {
       return [];
     }
@@ -44,9 +48,11 @@ class BiometricService {
   Future<bool> authenticate() async {
     try {
       return await _auth.authenticate(
-        localizedReason: 'Buka kunci Cuan dengan biometrik',
+        localizedReason: 'Unlock Cuan with biometrics',
         biometricOnly: true,
       );
+    } on LocalAuthException {
+      return false;
     } on PlatformException {
       return false;
     }

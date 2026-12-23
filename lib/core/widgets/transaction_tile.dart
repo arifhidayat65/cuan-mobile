@@ -1,4 +1,7 @@
-import 'package:flutter/material.dart';
+import '../../features/settings/presentation/personalization.dart';
+
+import 'package:material_ui/material_ui.dart';
+
 import '../utils/format.dart';
 import '../theme/ledger_theme.dart';
 import 'gradient_avatar.dart';
@@ -18,15 +21,31 @@ class TransactionTile extends StatelessWidget {
         ? tx['category'] as String
         : (tx['description'] as String? ?? '-');
 
+    final key = tx['categoryId']?.toString();
+    final style = dashboard.styles[key] as int?;
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 10),
       child: Row(
         children: [
-          GradientAvatar.solid(
-            icon: isIncome ? Icons.arrow_upward : Icons.arrow_downward,
-            iconColor: color,
-            iconSize: 18,
-            radius: LedgerTheme.radiusAvatar,
+          GestureDetector(
+            onTap: key == null
+                ? null
+                : () => styleCategory(context, key, label),
+            child: GradientAvatar.solid(
+              icon: style != null
+                  ? DashboardPreferences.icons[style ~/ 10]
+                  : isIncome
+                  ? Icons.arrow_upward
+                  : Icons.arrow_downward,
+              iconColor: style == null
+                  ? color
+                  : LedgerTheme.accentFor(
+                      DashboardPreferences.colors[style % 10],
+                      LedgerTheme.isDark,
+                    ),
+              iconSize: 18,
+              radius: LedgerTheme.radiusAvatar,
+            ),
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -48,16 +67,13 @@ class TransactionTile extends StatelessWidget {
                 const SizedBox(height: 2),
                 Text(
                   label,
-                  style: TextStyle(
-                    color: LedgerTheme.muted,
-                    fontSize: 12,
-                  ),
+                  style: TextStyle(color: LedgerTheme.muted, fontSize: 12),
                 ),
               ],
             ),
           ),
           Text(
-            '${isIncome ? '+' : '−'}${idr(amount)}',
+            '${isIncome ? '+' : '−'}${idr(amount.abs())}',
             style: TextStyle(
               color: color,
               fontSize: 14,

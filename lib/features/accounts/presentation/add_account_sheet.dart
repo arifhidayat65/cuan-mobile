@@ -1,4 +1,6 @@
-import 'package:flutter/material.dart';
+import '../../../core/utils/rupiah.dart';
+
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -20,10 +22,8 @@ class AddAccountSheet extends StatelessWidget {
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
-      builder: (_) => BlocProvider.value(
-        value: cubit,
-        child: const _AddAccountForm(),
-      ),
+      builder: (_) =>
+          BlocProvider.value(value: cubit, child: const _AddAccountForm()),
     );
   }
 
@@ -35,8 +35,8 @@ class AddAccountSheet extends StatelessWidget {
 const _accountTypes = <String, String>{
   'bank': 'Bank',
   'e-wallet': 'E-Wallet',
-  'cash': 'Tunai',
-  'other': 'Lainnya',
+  'cash': 'Cash',
+  'other': 'Other',
 };
 
 class _AddAccountForm extends StatefulWidget {
@@ -63,14 +63,15 @@ class _AddAccountFormState extends State<_AddAccountForm> {
   Future<void> _save() async {
     final name = _name.text.trim();
     if (name.isEmpty) {
-      setState(() => _error = 'Nama akun wajib diisi.');
+      setState(() => _error = 'Enter an account name.');
       return;
     }
-    final balanceText = _balance.text.trim().replaceAll('.', '');
-    final balance =
-        balanceText.isEmpty ? null : double.tryParse(balanceText);
+    final balanceText = _balance.text.trim();
+    final balance = balanceText.isEmpty
+        ? null
+        : parseRupiah(balanceText, allowZero: true)?.toDouble();
     if (balanceText.isNotEmpty && (balance == null || balance < 0)) {
-      setState(() => _error = 'Saldo awal tidak valid.');
+      setState(() => _error = 'Invalid opening balance.');
       return;
     }
     setState(() {
@@ -78,17 +79,17 @@ class _AddAccountFormState extends State<_AddAccountForm> {
       _error = null;
     });
     final ok = await context.read<AccountsCubit>().createAccount(
-          name: name,
-          type: _type,
-          initialBalance: balance,
-        );
+      name: name,
+      type: _type,
+      initialBalance: balance,
+    );
     if (!mounted) return;
     if (ok) {
       Navigator.pop(context);
     } else {
       setState(() {
         _saving = false;
-        _error = 'Gagal menyimpan akun. Coba lagi.';
+        _error = 'Could not save this account. Try again.';
       });
     }
   }
@@ -117,14 +118,14 @@ class _AddAccountFormState extends State<_AddAccountForm> {
             ),
           ),
           const SizedBox(height: 16),
-          Text('Tambah akun', style: LedgerTheme.displaySerif(22)),
+          Text('Add account', style: LedgerTheme.displaySerif(22)),
           const SizedBox(height: 16),
           TextField(
             controller: _name,
             textCapitalization: TextCapitalization.words,
             style: LedgerTheme.bodyLarge,
             decoration: InputDecoration(
-              hintText: 'Nama akun (mis. DANA)',
+              hintText: 'Account name (e.g., Checking)',
               prefixIcon: Icon(
                 Icons.account_balance_wallet_outlined,
                 color: LedgerTheme.muted,
@@ -136,14 +137,18 @@ class _AddAccountFormState extends State<_AddAccountForm> {
             // ignore: deprecated_member_use — consistent with other sheets
             initialValue: _type,
             items: _accountTypes.entries
-                .map((e) => DropdownMenuItem<String>(
-                      value: e.key,
-                      child: Text(e.value,
-                          style: TextStyle(color: LedgerTheme.text)),
-                    ))
+                .map(
+                  (e) => DropdownMenuItem<String>(
+                    value: e.key,
+                    child: Text(
+                      e.value,
+                      style: TextStyle(color: LedgerTheme.text),
+                    ),
+                  ),
+                )
                 .toList(),
             onChanged: _saving ? null : (v) => setState(() => _type = v!),
-            decoration: const InputDecoration(hintText: 'Tipe akun'),
+            decoration: const InputDecoration(hintText: 'Account type'),
             dropdownColor: LedgerTheme.surface2,
           ),
           const SizedBox(height: 12),
@@ -155,7 +160,7 @@ class _AddAccountFormState extends State<_AddAccountForm> {
               fontFeatures: const [FontFeature.tabularFigures()],
             ),
             decoration: InputDecoration(
-              hintText: 'Saldo awal (Rp, opsional)',
+              hintText: 'Opening balance (optional)',
               prefixIcon: Icon(
                 Icons.payments_outlined,
                 color: LedgerTheme.muted,
@@ -192,9 +197,11 @@ class _AddAccountFormState extends State<_AddAccountForm> {
                       ),
                     )
                   : const Text(
-                      'Simpan',
+                      'Save',
                       style: TextStyle(
-                          fontWeight: FontWeight.w600, fontSize: 16),
+                        fontWeight: FontWeight.w600,
+                        fontSize: 16,
+                      ),
                     ),
             ),
           ),

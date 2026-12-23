@@ -1,8 +1,10 @@
+import 'dart:async';
+
 import 'package:cuan_mobile/features/assistant/bloc/assistant_cubit.dart';
 import 'package:cuan_mobile/features/assistant/data/assistant_repository.dart';
 import 'package:cuan_mobile/features/assistant/data/mic_feedback.dart';
 import 'package:cuan_mobile/features/assistant/presentation/assistant_page.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:speech_to_text/speech_to_text.dart';
@@ -11,7 +13,7 @@ import 'package:speech_to_text/speech_recognition_error.dart';
 /// Test double: speech recognition whose behavior can be scripted.
 class FakeSpeech extends SpeechToText {
   FakeSpeech({required this.available, this.initError})
-      : super.withMethodChannel();
+    : super.withMethodChannel();
 
   final bool available;
   final SpeechRecognitionError? initError;
@@ -64,7 +66,35 @@ Future<void> _pumpPage(WidgetTester tester, SpeechToText speech) {
   );
 }
 
+class SlowReply extends AssistantRepository {
+  final pending = Completer<Map<String, dynamic>>();
+  @override
+  Future<Map<String, dynamic>> chat(String message) => pending.future;
+}
+
 void main() {
+  testWidgets('keyboard submit preserves draft while busy', (tester) async {
+    final repo = SlowReply();
+    final assistant = AssistantCubit(repo);
+    addTearDown(assistant.close);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: BlocProvider.value(
+          value: assistant,
+          child: Scaffold(
+            body: AssistantPage(speech: FakeSpeech(available: false)),
+          ),
+        ),
+      ),
+    );
+    final sending = assistant.send('first');
+    await tester.enterText(find.byType(TextField), 'next');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pump();
+    repo.pending.complete({'reply': 'ok'});
+    await sending;
+    expect(find.text('next'), findsOneWidget);
+  });
   group('classifyMicFailure', () {
     test('null error -> unsupported', () {
       expect(classifyMicFailure(null), MicFailure.unsupported);
@@ -72,18 +102,14 @@ void main() {
 
     test('permission error -> permissionDenied', () {
       expect(
-        classifyMicFailure(
-          SpeechRecognitionError('error_permission', true),
-        ),
+        classifyMicFailure(SpeechRecognitionError('error_permission', true)),
         MicFailure.permissionDenied,
       );
     });
 
     test('non-permission error -> unsupported', () {
       expect(
-        classifyMicFailure(
-          SpeechRecognitionError('error_network', false),
-        ),
+        classifyMicFailure(SpeechRecognitionError('error_network', false)),
         MicFailure.unsupported,
       );
     });
@@ -92,31 +118,33 @@ void main() {
   group('micFailureMessage', () {
     test('permission denied message guides to settings', () {
       final msg = micFailureMessage(MicFailure.permissionDenied);
-      expect(msg, contains('Izin mikrofon'));
-      expect(msg, contains('Pengaturan'));
+      expect(msg, contains('Microphone permission'));
+      expect(msg, contains('Settings'));
     });
 
     test('unsupported message names the device', () {
       final msg = micFailureMessage(MicFailure.unsupported);
-      expect(msg, contains('tidak mendukung'));
+      expect(msg, contains('unavailable on this device'));
     });
   });
 
   group('mic button feedback (widget)', () {
-    testWidgets('unavailable speech -> snackbar, stays silent no more',
-        (tester) async {
+    testWidgets('unavailable speech -> snackbar, stays silent no more', (
+      tester,
+    ) async {
       await _pumpPage(tester, FakeSpeech(available: false));
       await tester.tap(find.byIcon(Icons.mic));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
 
       expect(find.byType(SnackBar), findsOneWidget);
-      expect(find.textContaining('tidak mendukung'), findsOneWidget);
+      expect(find.textContaining('unavailable on this device'), findsOneWidget);
       expect(find.byIcon(Icons.stop), findsNothing);
     });
 
-    testWidgets('permission denied -> snackbar explains how to enable',
-        (tester) async {
+    testWidgets('permission denied -> snackbar explains how to enable', (
+      tester,
+    ) async {
       await _pumpPage(
         tester,
         FakeSpeech(
@@ -129,11 +157,12 @@ void main() {
       await tester.pump(const Duration(milliseconds: 300));
 
       expect(find.byType(SnackBar), findsOneWidget);
-      expect(find.textContaining('Izin mikrofon'), findsOneWidget);
+      expect(find.textContaining('Microphone permission'), findsOneWidget);
     });
 
-    testWidgets('available speech -> listening state with stop icon',
-        (tester) async {
+    testWidgets('available speech -> listening state with stop icon', (
+      tester,
+    ) async {
       final speech = FakeSpeech(available: true);
       await _pumpPage(tester, speech);
       await tester.tap(find.byIcon(Icons.mic));
@@ -154,7 +183,7 @@ void main() {
 
     testWidgets('mic button has a tooltip for discoverability', (tester) async {
       await _pumpPage(tester, FakeSpeech(available: false));
-      expect(find.byTooltip('Input suara'), findsOneWidget);
+      expect(find.byTooltip('Voice input'), findsOneWidget);
     });
   });
 }

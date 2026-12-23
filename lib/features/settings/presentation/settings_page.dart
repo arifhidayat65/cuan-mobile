@@ -1,7 +1,17 @@
-import 'package:flutter/material.dart';
+import 'account_security_page.dart';
+import '../../../core/notifications/notification_service.dart';
+import 'archive_page.dart';
+import 'privacy_page.dart';
+import 'device_security_tile.dart';
+import 'personalization.dart';
+
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../data/backup_service.dart';
+
+import 'package:package_info_plus/package_info_plus.dart';
+
 import '../../../core/theme/ledger_theme.dart';
 import '../../../core/widgets/gradient_avatar.dart';
 import '../../auth/bloc/auth_bloc.dart';
@@ -9,6 +19,7 @@ import '../../auth/bloc/auth_event.dart';
 import '../bloc/settings_cubit.dart';
 import '../bloc/settings_state.dart';
 import '../bloc/theme_cubit.dart';
+import 'theme_page.dart';
 
 /// Settings — professional startup-grade preferences screen.
 class SettingsPage extends StatefulWidget {
@@ -19,11 +30,18 @@ class SettingsPage extends StatefulWidget {
 }
 
 class _SettingsPageState extends State<SettingsPage> {
+  String _version = '…';
   bool _backingUp = false;
 
   @override
   void initState() {
     super.initState();
+    PackageInfo.fromPlatform()
+        .then((info) {
+          if (mounted)
+            setState(() => _version = '${info.version} (${info.buildNumber})');
+        })
+        .catchError((Object _) {});
     context.read<SettingsCubit>().loadProfile();
   }
 
@@ -33,21 +51,23 @@ class _SettingsPageState extends State<SettingsPage> {
       builder: (c) => AlertDialog(
         backgroundColor: LedgerTheme.surface,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: Text('Keluar?',
-            style: LedgerTheme.displaySerif(22)),
+        title: Text('Sign out?', style: LedgerTheme.displaySerif(22)),
         content: Text(
-          'Kamu harus login lagi untuk mengakses datamu.',
+          'Sign in again to access your data.',
           style: LedgerTheme.bodyMedium.copyWith(color: LedgerTheme.muted),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(c, false),
-            child: Text('Batal'),
+            child: Text('Cancel'),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(c, true),
-            style: FilledButton.styleFrom(backgroundColor: LedgerTheme.rose),
-            child: Text('Keluar'),
+            style: FilledButton.styleFrom(
+              backgroundColor: LedgerTheme.expense,
+              foregroundColor: LedgerTheme.onAccent,
+            ),
+            child: Text('Sign out'),
           ),
         ],
       ),
@@ -69,8 +89,7 @@ class _SettingsPageState extends State<SettingsPage> {
       builder: (c) => AlertDialog(
         backgroundColor: LedgerTheme.surface,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: Text('Ubah kata sandi',
-            style: LedgerTheme.displaySerif(22)),
+        title: Text('Change password', style: LedgerTheme.displaySerif(22)),
         content: Form(
           key: formKey,
           child: Column(
@@ -80,22 +99,22 @@ class _SettingsPageState extends State<SettingsPage> {
                 controller: oldCtrl,
                 obscureText: true,
                 decoration: const InputDecoration(
-                  labelText: 'Kata sandi lama',
+                  labelText: 'Current password',
                   border: OutlineInputBorder(),
                 ),
-                validator: (v) =>
-                    (v == null || v.isEmpty) ? 'Wajib diisi' : null,
+                validator: (v) => (v == null || v.isEmpty) ? 'Required' : null,
               ),
               const SizedBox(height: 12),
               TextFormField(
                 controller: newCtrl,
                 obscureText: true,
                 decoration: const InputDecoration(
-                  labelText: 'Kata sandi baru (min 8)',
+                  labelText: 'New password (at least 8 characters)',
                   border: OutlineInputBorder(),
                 ),
-                validator: (v) =>
-                    (v == null || v.length < 8) ? 'Minimal 8 karakter' : null,
+                validator: (v) => (v == null || v.length < 8)
+                    ? 'At least 8 characters'
+                    : null,
               ),
             ],
           ),
@@ -103,29 +122,32 @@ class _SettingsPageState extends State<SettingsPage> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(c, false),
-            child: const Text('Batal'),
+            child: const Text('Cancel'),
           ),
           FilledButton(
             onPressed: () {
               if (formKey.currentState!.validate()) Navigator.pop(c, true);
             },
-            child: const Text('Simpan'),
+            child: const Text('Save'),
           ),
         ],
       ),
     );
     if (result == true && mounted) {
       final ok = await context.read<SettingsCubit>().changePassword(
-            oldCtrl.text,
-            newCtrl.text,
-          );
+        oldCtrl.text,
+        newCtrl.text,
+      );
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(ok
-              ? 'Kata sandi berhasil diubah'
-              : 'Gagal — cek kata sandi lamamu'),
-          backgroundColor: ok ? LedgerTheme.teal : LedgerTheme.rose,
+          content: Text(
+            ok
+                ? 'Password changed'
+                : 'Check your current password and try again',
+            style: TextStyle(color: LedgerTheme.onAccent),
+          ),
+          backgroundColor: ok ? LedgerTheme.income : LedgerTheme.expense,
         ),
       );
     }
@@ -139,23 +161,19 @@ class _SettingsPageState extends State<SettingsPage> {
       builder: (c) => AlertDialog(
         backgroundColor: LedgerTheme.surface,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: Text('Bantuan',
-            style: LedgerTheme.displaySerif(22)),
+        title: Text('Help', style: LedgerTheme.displaySerif(22)),
         content: Text(
-          'Butuh bantuan?\n\n'
-          '• Chat dengan Cuan AI di tab Asisten untuk mencatat transaksi otomatis.\n'
-          '• Atur budget bulanan di tab Budget agar pengeluaran terkendali.\n'
-          '• Hubungi: support@cuan.app',
+          'Need help?\n\n'
+          '• Chat with Cuan in Assistant to record transactions.\n'
+          '• Set monthly limits in Budgets to track spending.\n'
+          '• Contact support@cuan.app',
           style: LedgerTheme.bodyMedium.copyWith(
             color: LedgerTheme.muted,
             height: 1.5,
           ),
         ),
         actions: [
-          FilledButton(
-            onPressed: () => Navigator.pop(c),
-            child: Text('Tutup'),
-          ),
+          FilledButton(onPressed: () => Navigator.pop(c), child: Text('Close')),
         ],
       ),
     );
@@ -163,13 +181,12 @@ class _SettingsPageState extends State<SettingsPage> {
 
   @override
   Widget build(BuildContext context) {
+    final choice = context.watch<ThemeCubit>().state;
+    final isDark = choice.dark;
     return Scaffold(
       backgroundColor: LedgerTheme.bg,
       appBar: AppBar(
-        title: Text(
-          'Pengaturan',
-          style: LedgerTheme.displaySerif(26),
-        ),
+        title: Text('Settings', style: LedgerTheme.displaySerif(26)),
         centerTitle: true,
       ),
       body: BlocBuilder<SettingsCubit, SettingsState>(
@@ -182,10 +199,9 @@ class _SettingsPageState extends State<SettingsPage> {
                 padding: const EdgeInsets.all(20),
                 decoration: BoxDecoration(
                   gradient: LedgerTheme.heroGradient,
-                  borderRadius:
-                      BorderRadius.circular(LedgerTheme.radiusCard),
+                  borderRadius: BorderRadius.circular(LedgerTheme.radiusCard),
                   border: Border.all(
-                    color: LedgerTheme.teal.withValues(alpha: 0.3),
+                    color: LedgerTheme.heroCaption.withValues(alpha: 0.3),
                   ),
                 ),
                 child: Row(
@@ -194,7 +210,7 @@ class _SettingsPageState extends State<SettingsPage> {
                       width: 56,
                       height: 56,
                       decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.22),
+                        color: LedgerTheme.onHero.withValues(alpha: 0.22),
                         shape: BoxShape.circle,
                       ),
                       child: Center(
@@ -203,7 +219,7 @@ class _SettingsPageState extends State<SettingsPage> {
                               ? state.userName[0].toUpperCase()
                               : 'C',
                           style: TextStyle(
-                            color: Colors.white,
+                            color: LedgerTheme.onHero,
                             fontSize: 24,
                             fontWeight: FontWeight.w700,
                           ),
@@ -217,12 +233,12 @@ class _SettingsPageState extends State<SettingsPage> {
                         children: [
                           Text(
                             state.loading
-                                ? 'Memuat…'
+                                ? 'Loading…'
                                 : state.userName.isEmpty
-                                    ? 'Pengguna Cuan'
-                                    : state.userName,
+                                ? 'Cuan user'
+                                : state.userName,
                             style: TextStyle(
-                              color: Colors.white,
+                              color: LedgerTheme.onHero,
                               fontSize: 17,
                               fontWeight: FontWeight.w700,
                             ),
@@ -231,7 +247,7 @@ class _SettingsPageState extends State<SettingsPage> {
                           Text(
                             state.userEmail,
                             style: TextStyle(
-                              color: Colors.white.withValues(alpha: 0.85),
+                              color: LedgerTheme.heroCaption,
                               fontSize: 13,
                             ),
                           ),
@@ -242,53 +258,102 @@ class _SettingsPageState extends State<SettingsPage> {
                 ),
               ),
               const SizedBox(height: 24),
-              _sectionTitle('Tampilan'),
-              BlocBuilder<ThemeCubit, bool>(
-                builder: (context, isDark) => _tile(
-                  icon: isDark
-                      ? Icons.dark_mode_outlined
-                      : Icons.light_mode_outlined,
-                  title: 'Mode gelap',
-                  subtitle: isDark ? 'Aktif' : 'Nonaktif (mode terang)',
-                  trailing: Switch(
-                    value: isDark,
-                    activeThumbColor: LedgerTheme.accent,
-                    onChanged: (_) => context.read<ThemeCubit>().toggle(),
+              _sectionTitle('Appearance'),
+              SwitchListTile(
+                title: const Text('Use system theme'),
+                value: context.watch<ThemeCubit>().automatic,
+                onChanged: (v) async {
+                  await context.read<ThemeCubit>().followSystem(v);
+                  if (mounted) setState(() {});
+                },
+              ),
+              _tile(
+                icon: isDark
+                    ? Icons.dark_mode_outlined
+                    : Icons.light_mode_outlined,
+                title: 'Dark mode',
+                subtitle: isDark ? 'Enabled' : 'Off (light mode)',
+                trailing: Switch(
+                  value: isDark,
+                  activeThumbColor: LedgerTheme.onAccent,
+                  activeTrackColor: LedgerTheme.accent,
+                  onChanged: context.watch<ThemeCubit>().automatic
+                      ? null
+                      : (_) => context.read<ThemeCubit>().toggle(),
+                ),
+              ),
+              _tile(
+                icon: Icons.palette_outlined,
+                title: 'Theme color',
+                subtitle: themeName(choice.seed),
+                trailing: Icon(Icons.chevron_right, color: LedgerTheme.muted),
+                onTap: () => openThemePage(context),
+              ),
+              const SizedBox(height: 16),
+              _tile(
+                icon: Icons.tune,
+                title: 'Personalization',
+                subtitle: 'Cards, navigation, charts & widgets',
+                onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => const PersonalizationPage(),
                   ),
                 ),
               ),
-              const SizedBox(height: 16),
-              _sectionTitle('Notifikasi'),
+              _sectionTitle('Notifications'),
               _tile(
                 icon: Icons.notifications_outlined,
-                title: 'Notifikasi push',
-                subtitle: 'Info budget & pengingat transaksi',
+                title: 'Push notifications',
+                subtitle: !notifications.configured
+                    ? 'Notification service unavailable.'
+                    : state.notificationsEnabled && !notifications.registered
+                    ? 'Not connected. Check permissions and your connection.'
+                    : 'Budget updates and transaction reminders',
                 trailing: Switch(
-                  value: state.notificationsEnabled,
-                  activeThumbColor: LedgerTheme.accent,
-                  onChanged: (v) =>
-                      context.read<SettingsCubit>().toggleNotifications(v),
+                  value: notifications.configured && state.notificationsEnabled,
+                  activeThumbColor: LedgerTheme.onAccent,
+                  activeTrackColor: LedgerTheme.accent,
+                  onChanged: notifications.configured
+                      ? context.read<SettingsCubit>().toggleNotifications
+                      : null,
                 ),
               ),
               const SizedBox(height: 16),
-              _sectionTitle('Keamanan'),
+              _sectionTitle('Security'),
+              _tile(
+                icon: Icons.manage_accounts_outlined,
+                title: 'Account security',
+                subtitle: 'Devices, two-step verification & account deletion',
+                onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => const AccountSecurityPage(),
+                  ),
+                ),
+              ),
+              const DeviceSecurityTile(),
               if (state.biometricAvailable)
                 _tile(
                   icon: Icons.fingerprint_outlined,
-                  title: 'Kunci biometrik',
-                  subtitle: 'Buka app dengan sidik jari / wajah',
+                  title: 'Biometric lock',
+                  subtitle: 'Unlock with fingerprint or face recognition',
                   trailing: Switch(
                     value: state.biometricEnabled,
-                    activeThumbColor: LedgerTheme.accent,
+                    activeThumbColor: LedgerTheme.onAccent,
+                    activeTrackColor: LedgerTheme.accent,
                     onChanged: (v) async {
                       final ok = await context
                           .read<SettingsCubit>()
                           .toggleBiometric(v);
                       if (!ok && context.mounted) {
                         ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(
-                            content: Text('Verifikasi biometrik gagal'),
-                            backgroundColor: LedgerTheme.rose,
+                          SnackBar(
+                            content: Text(
+                              'Biometric verification failed',
+                              style: TextStyle(color: LedgerTheme.onAccent),
+                            ),
+                            backgroundColor: LedgerTheme.expense,
                           ),
                         );
                       }
@@ -297,17 +362,17 @@ class _SettingsPageState extends State<SettingsPage> {
                 ),
               _tile(
                 icon: Icons.lock_outline,
-                title: 'Ubah kata sandi',
-                subtitle: 'Perbarui kata sandi akunmu',
+                title: 'Change password',
+                subtitle: 'Update your account password',
                 onTap: _changePassword,
               ),
               const SizedBox(height: 12),
               _tile(
                 icon: Icons.backup_outlined,
-                title: 'Backup data',
-                subtitle: 'Unduh semua data sebagai JSON',
+                title: 'Back up data',
+                subtitle: 'Export data as unencrypted JSON',
                 trailing: _backingUp
-                    ? const SizedBox(
+                    ? SizedBox(
                         width: 20,
                         height: 20,
                         child: CircularProgressIndicator(
@@ -319,17 +384,35 @@ class _SettingsPageState extends State<SettingsPage> {
                 onTap: () => _backupData(context),
               ),
               const SizedBox(height: 16),
-              _sectionTitle('Tentang'),
+              _tile(
+                icon: Icons.enhanced_encryption_outlined,
+                title: 'Backup & recovery',
+                subtitle: 'Protect with a password or import transactions',
+                onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => const ArchivePage()),
+                ),
+              ),
+              _sectionTitle('About'),
+              _tile(
+                icon: Icons.privacy_tip_outlined,
+                title: 'Privacy policy',
+                subtitle: 'Data, permissions, and deletion',
+                onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => const PrivacyPage()),
+                ),
+              ),
               _tile(
                 icon: Icons.info_outline,
-                title: 'Tentang Cuan',
-                subtitle: 'Versi 1.0.0',
+                title: 'About Cuan',
+                subtitle: 'Version $_version',
                 onTap: () => _showAbout(context),
               ),
               _tile(
                 icon: Icons.help_outline,
-                title: 'Bantuan',
-                subtitle: 'Pusat bantuan & kontak',
+                title: 'Help',
+                subtitle: 'Help and contact',
                 onTap: _showHelp,
               ),
               const SizedBox(height: 24),
@@ -339,18 +422,18 @@ class _SettingsPageState extends State<SettingsPage> {
                 height: 54,
                 child: OutlinedButton.icon(
                   onPressed: _logout,
-                  icon: Icon(Icons.logout, color: LedgerTheme.rose),
+                  icon: Icon(Icons.logout, color: LedgerTheme.expense),
                   label: Text(
-                    'Keluar',
+                    'Sign out',
                     style: TextStyle(
-                      color: LedgerTheme.rose,
+                      color: LedgerTheme.expense,
                       fontWeight: FontWeight.w600,
                       fontSize: 15,
                     ),
                   ),
                   style: OutlinedButton.styleFrom(
                     side: BorderSide(
-                      color: LedgerTheme.rose.withValues(alpha: 0.4),
+                      color: LedgerTheme.expense.withValues(alpha: 0.4),
                     ),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(16),
@@ -366,16 +449,16 @@ class _SettingsPageState extends State<SettingsPage> {
   }
 
   Widget _sectionTitle(String t) => Padding(
-        padding: EdgeInsets.only(left: 4, bottom: 10),
-        child: Text(
-          t.toUpperCase(),
-          style: LedgerTheme.caption.copyWith(
-            fontSize: 11,
-            fontWeight: FontWeight.w700,
-            letterSpacing: 1.4,
-          ),
-        ),
-      );
+    padding: EdgeInsets.only(left: 4, bottom: 10),
+    child: Text(
+      t.toUpperCase(),
+      style: LedgerTheme.caption.copyWith(
+        fontSize: 11,
+        fontWeight: FontWeight.w700,
+        letterSpacing: 1.4,
+      ),
+    ),
+  );
 
   Widget _tile({
     required IconData icon,
@@ -405,11 +488,9 @@ class _SettingsPageState extends State<SettingsPage> {
           title,
           style: LedgerTheme.bodyMedium.copyWith(fontWeight: FontWeight.w600),
         ),
-        subtitle: Text(
-          subtitle,
-          style: LedgerTheme.caption,
-        ),
-        trailing: trailing ??
+        subtitle: Text(subtitle, style: LedgerTheme.caption),
+        trailing:
+            trailing ??
             (onTap != null
                 ? Icon(Icons.chevron_right, color: LedgerTheme.muted)
                 : null),
@@ -419,13 +500,33 @@ class _SettingsPageState extends State<SettingsPage> {
 
   Future<void> _backupData(BuildContext context) async {
     if (_backingUp) return;
+    final allowed = await showDialog<bool>(
+      context: context,
+      builder: (dialog) => AlertDialog(
+        title: const Text('Export financial data?'),
+        content: const Text(
+          'This JSON file is unencrypted. Share only with trusted recipients. Save a copy before the temporary file is removed.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialog, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialog, true),
+            child: const Text('Continue'),
+          ),
+        ],
+      ),
+    );
+    if (allowed != true || !context.mounted) return;
     setState(() => _backingUp = true);
     try {
       final result = await BackupService().backup();
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Backup tersimpan: ${result.fileName}'),
+          content: Text('Sharing options opened for ${result.fileName}'),
           duration: const Duration(seconds: 5),
         ),
       );
@@ -433,8 +534,11 @@ class _SettingsPageState extends State<SettingsPage> {
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(e.message),
-          backgroundColor: LedgerTheme.rose,
+          content: Text(
+            e.message,
+            style: TextStyle(color: LedgerTheme.onAccent),
+          ),
+          backgroundColor: LedgerTheme.expense,
         ),
       );
     } finally {
@@ -447,9 +551,7 @@ class _SettingsPageState extends State<SettingsPage> {
       context: context,
       builder: (_) => AlertDialog(
         backgroundColor: LedgerTheme.surface,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(24),
-        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -457,7 +559,7 @@ class _SettingsPageState extends State<SettingsPage> {
               width: 72,
               height: 72,
               decoration: BoxDecoration(
-                gradient: LedgerTheme.accentGradient,
+                color: LedgerTheme.accent,
                 borderRadius: BorderRadius.circular(20),
               ),
               child: Center(
@@ -465,8 +567,7 @@ class _SettingsPageState extends State<SettingsPage> {
                   'C',
                   style: LedgerTheme.displaySerif(
                     36,
-                    color:
-                        LedgerTheme.foregroundFor(LedgerTheme.accentGradient),
+                    color: LedgerTheme.onAccent,
                     weight: FontWeight.w700,
                   ),
                 ),
@@ -478,27 +579,26 @@ class _SettingsPageState extends State<SettingsPage> {
               style: LedgerTheme.headlineMedium.copyWith(fontSize: 22),
             ),
             Text(
-              'Versi 1.0.0',
+              'Version $_version',
               style: LedgerTheme.caption.copyWith(fontSize: 13),
             ),
             const SizedBox(height: 12),
             Text(
-              'Catat uang masuk & keluar dengan bantuan AI.\nUangmu tetap milikmu.',
+              'Track income and spending with AI.\nYour money stays yours.',
               textAlign: TextAlign.center,
-              style: LedgerTheme.bodyMedium
-                  .copyWith(color: LedgerTheme.muted, fontSize: 13),
+              style: LedgerTheme.bodyMedium.copyWith(
+                color: LedgerTheme.muted,
+                fontSize: 13,
+              ),
             ),
             const SizedBox(height: 8),
-            Text(
-              '© 2026 Cuan',
-              style: LedgerTheme.caption,
-            ),
+            Text('© 2026 Cuan', style: LedgerTheme.caption),
           ],
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: Text('Tutup'),
+            child: Text('Close'),
           ),
           FilledButton(
             style: FilledButton.styleFrom(
@@ -510,11 +610,11 @@ class _SettingsPageState extends State<SettingsPage> {
               showLicensePage(
                 context: context,
                 applicationName: 'Cuan',
-                applicationVersion: '1.0.0',
+                applicationVersion: _version,
                 applicationLegalese: '© 2026 Cuan',
               );
             },
-            child: const Text('Lisensi'),
+            child: const Text('Licenses'),
           ),
         ],
       ),

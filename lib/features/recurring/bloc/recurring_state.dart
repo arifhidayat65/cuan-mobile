@@ -37,6 +37,11 @@ final class RecurringState extends Equatable {
   }
 
   @override
-  List<Object?> get props =>
-      [status, items, error, errorMessage, sessionExpired];
+  List<Object?> get props => [
+    status,
+    items,
+    error,
+    errorMessage,
+    sessionExpired,
+  ];
 }

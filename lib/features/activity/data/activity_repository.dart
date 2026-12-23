@@ -16,13 +16,12 @@ class ActivityRepository {
     required String accountId,
     String? description,
     String? date,
-  }) =>
-      api.createTransaction(
-        type: type,
-        amount: amount,
-        categoryId: categoryId,
-        accountId: accountId,
-        description: description,
-        date: date,
-      );
+  }) => api.createTransaction(
+    type: type,
+    amount: amount,
+    categoryId: categoryId,
+    accountId: accountId,
+    description: description,
+    date: date,
+  );
 }

@@ -44,7 +44,7 @@ SplitBillCubit _cubitWith({
 
 void main() {
   group('receivableAmount', () {
-    test('3 orang, tanpa pajak/tip: 2 bagian untuk saya', () {
+    test('3 people, tanpa pajak/tip: 2 bagian untuk saya', () {
       final c = _cubitWith(total: '300000', people: '3');
       expect(c.state.perPerson, 100000);
       expect(c.receivableAmount, 200000);
@@ -69,8 +69,8 @@ void main() {
     test('memuat rincian perhitungan', () {
       final c = _cubitWith(total: '300000', people: '3', tax: 10, tip: 5);
       final d = c.buildDescription();
-      expect(d, contains('3 orang'));
-      expect(d, contains('Pajak 10%'));
+      expect(d, contains('3 people'));
+      expect(d, contains('Tax 10%'));
       expect(d, contains('Tip 5%'));
       c.close();
     });
@@ -92,15 +92,18 @@ void main() {
       c.close();
     });
 
-    test('gagal simpan: return false + saveError terisi, repo tetap dipanggil', () async {
-      final repo = _FakeDebtRepo()..errorToThrow = Exception('boom');
-      final c = _cubitWith(total: '300000', people: '3', repo: repo);
-      final ok = await c.save(label: 'Makan bareng');
-      expect(ok, isFalse);
-      expect(c.state.saveError, isNotNull);
-      expect(c.state.saving, isFalse);
-      c.close();
-    });
+    test(
+      'gagal simpan: return false + saveError terisi, repo tetap dipanggil',
+      () async {
+        final repo = _FakeDebtRepo()..errorToThrow = Exception('boom');
+        final c = _cubitWith(total: '300000', people: '3', repo: repo);
+        final ok = await c.save(label: 'Makan bareng');
+        expect(ok, isFalse);
+        expect(c.state.saveError, isNotNull);
+        expect(c.state.saving, isFalse);
+        c.close();
+      },
+    );
 
     test('tidak menyimpan jika tidak ada piutang (1 orang)', () async {
       final repo = _FakeDebtRepo();
@@ -115,7 +118,7 @@ void main() {
       final repo = _FakeDebtRepo();
       final c = _cubitWith(total: '300000', people: '3', repo: repo);
       await c.save(label: '   ');
-      expect(repo.lastPayload!['personName'], contains('Patungan'));
+      expect(repo.lastPayload!['personName'], contains('Split bill'));
       c.close();
     });
   });

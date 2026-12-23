@@ -34,8 +34,11 @@ void main() {
 
     test('sukses: tidak ada errorMessage', () async {
       final cubit = HealthScoreCubit(
-        fetchHealthScore: (_) async =>
-            {'score': 90, 'grade': 'A', 'tips': <String>[]},
+        fetchHealthScore: (_) async => {
+          'score': 90,
+          'grade': 'A',
+          'tips': <String>[],
+        },
       );
       await cubit.load();
       expect(cubit.state.errorMessage, isNull);

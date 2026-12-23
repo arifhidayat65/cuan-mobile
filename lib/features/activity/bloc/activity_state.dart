@@ -11,6 +11,7 @@ final class ActivityState extends Equatable {
     this.query = '',
     this.errorMessage = '',
     this.sessionExpired = false,
+    this.canLoadMore = false,
   });
 
   final ActivityStatus status;
@@ -21,13 +22,14 @@ final class ActivityState extends Equatable {
   /// Set when [status] is error: user-facing message + whether the session died.
   final String errorMessage;
   final bool sessionExpired;
+  final bool canLoadMore;
 
   List<Map<String, dynamic>> get visible {
     return transactions.where((t) {
       if (filter != 'all' && t['type'] != filter) return false;
       if (query.isNotEmpty) {
-        final hay =
-            '${t['description'] ?? ''} ${t['category'] ?? ''}'.toLowerCase();
+        final hay = '${t['description'] ?? ''} ${t['category'] ?? ''}'
+            .toLowerCase();
         if (!hay.contains(query.toLowerCase())) return false;
       }
       return true;
@@ -41,6 +43,7 @@ final class ActivityState extends Equatable {
     String? query,
     String? errorMessage,
     bool? sessionExpired,
+    bool? canLoadMore,
   }) {
     return ActivityState(
       status: status ?? this.status,
@@ -49,10 +52,18 @@ final class ActivityState extends Equatable {
       query: query ?? this.query,
       errorMessage: errorMessage ?? this.errorMessage,
       sessionExpired: sessionExpired ?? this.sessionExpired,
+      canLoadMore: canLoadMore ?? this.canLoadMore,
     );
   }
 
   @override
-  List<Object?> get props =>
-      [status, transactions, filter, query, errorMessage, sessionExpired];
+  List<Object?> get props => [
+    status,
+    transactions,
+    filter,
+    query,
+    errorMessage,
+    sessionExpired,
+    canLoadMore,
+  ];
 }

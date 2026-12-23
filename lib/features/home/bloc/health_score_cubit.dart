@@ -30,8 +30,8 @@ class HealthScoreState {
 class HealthScoreCubit extends Cubit<HealthScoreState> {
   HealthScoreCubit({
     Future<Map<String, dynamic>> Function(String month)? fetchHealthScore,
-  })  : _fetch = fetchHealthScore ?? _defaultFetch,
-        super(const HealthScoreState());
+  }) : _fetch = fetchHealthScore ?? _defaultFetch,
+       super(const HealthScoreState());
 
   final Future<Map<String, dynamic>> Function(String month) _fetch;
 
@@ -39,18 +39,22 @@ class HealthScoreCubit extends Cubit<HealthScoreState> {
       api.healthScore(month);
 
   Future<void> load() async {
+    if (isClosed) return;
     emit(state.copyWith(loading: true, clearError: true));
     try {
       final now = DateTime.now();
       final month = '${now.year}-${now.month.toString().padLeft(2, '0')}';
       final data = await _fetch(month);
-      emit(state.copyWith(data: data, loading: false));
+      if (!isClosed) emit(state.copyWith(data: data, loading: false));
     } catch (e) {
       // Explain the failure instead of silently hiding the card.
-      emit(state.copyWith(
-        loading: false,
-        errorMessage: classifyLoadError(e).message,
-      ));
+      if (!isClosed)
+        emit(
+          state.copyWith(
+            loading: false,
+            errorMessage: classifyLoadError(e).message,
+          ),
+        );
     }
   }
 }

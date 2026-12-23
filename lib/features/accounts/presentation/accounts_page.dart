@@ -1,4 +1,6 @@
-import 'package:flutter/material.dart';
+import '../../settings/presentation/personalization.dart';
+
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../core/theme/ledger_theme.dart';
@@ -46,7 +48,7 @@ class _AccountsPageState extends State<AccountsPage> {
         onPressed: () => AddAccountSheet.show(context),
         backgroundColor: LedgerTheme.accent,
         foregroundColor: LedgerTheme.onAccent,
-        tooltip: 'Tambah akun',
+        tooltip: 'Add account',
         child: const Icon(Icons.add),
       ),
       body: SafeArea(
@@ -59,7 +61,7 @@ class _AccountsPageState extends State<AccountsPage> {
           builder: (context, state) {
             if (state.status == AccountsStatus.loading ||
                 state.status == AccountsStatus.initial) {
-              return const Center(
+              return Center(
                 child: CircularProgressIndicator(color: LedgerTheme.accent),
               );
             }
@@ -82,8 +84,9 @@ class _AccountsPageState extends State<AccountsPage> {
                     padding: const EdgeInsets.all(22),
                     decoration: BoxDecoration(
                       gradient: LedgerTheme.heroGradient,
-                      borderRadius:
-                          BorderRadius.circular(LedgerTheme.radiusHero),
+                      borderRadius: BorderRadius.circular(
+                        LedgerTheme.radiusHero,
+                      ),
                       border: Border.all(
                         color: LedgerTheme.accent.withValues(alpha: 0.2),
                       ),
@@ -92,8 +95,9 @@ class _AccountsPageState extends State<AccountsPage> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'KEKAYAAN BERSIH',
+                          'NET WORTH',
                           style: LedgerTheme.caption.copyWith(
+                            color: LedgerTheme.heroCaption,
                             fontSize: 11,
                             fontWeight: FontWeight.w700,
                             letterSpacing: 1.4,
@@ -101,25 +105,30 @@ class _AccountsPageState extends State<AccountsPage> {
                         ),
                         SizedBox(height: 6),
                         Text(
-                          idr(state.total),
-                          style: LedgerTheme.displaySerif(34),
+                          dashboard.mask ? '••••••' : idr(state.total),
+                          style: LedgerTheme.displaySerif(
+                            34,
+                            color: LedgerTheme.onHero,
+                          ),
                         ),
                         SizedBox(height: 4),
                         Text(
-                          '${accounts.length} akun terhubung',
-                          style: LedgerTheme.caption,
+                          '${accounts.length} linked accounts',
+                          style: LedgerTheme.caption.copyWith(
+                            color: LedgerTheme.heroCaption,
+                          ),
                         ),
                       ],
                     ),
                   ),
                   const SizedBox(height: 16),
                   ...accounts.asMap().entries.map(
-                        (e) => _AccountCard(
-                          account: e.value,
-                          index: e.key,
-                          onDelete: () => _confirmDelete(context, e.value),
-                        ),
-                      ),
+                    (e) => _AccountCard(
+                      account: e.value,
+                      index: e.key,
+                      onDelete: () => _confirmDelete(context, e.value),
+                    ),
+                  ),
                 ],
               ),
             );
@@ -133,30 +142,30 @@ class _AccountsPageState extends State<AccountsPage> {
   /// transactions, or the default account) surface through the cubit's
   /// error state, which the page already renders with a retry button.
   Future<void> _confirmDelete(
-      BuildContext context, Map<String, dynamic> account) async {
-    final name = (account['name'] as String?) ?? 'akun ini';
+    BuildContext context,
+    Map<String, dynamic> account,
+  ) async {
+    final name = (account['name'] as String?) ?? 'this account';
     final id = account['id'] as String?;
     if (id == null) return;
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: LedgerTheme.surface,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(20),
-        ),
-        title: Text('Hapus akun?', style: LedgerTheme.headlineMedium),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        title: Text('Delete account?', style: LedgerTheme.headlineMedium),
         content: Text(
-          '"$name" akan dihapus permanen.',
+          '"$name" will be permanently deleted.',
           style: LedgerTheme.bodyMedium.copyWith(color: LedgerTheme.muted),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: Text('Batal', style: TextStyle(color: LedgerTheme.muted)),
+            child: Text('Cancel', style: TextStyle(color: LedgerTheme.muted)),
           ),
           TextButton(
             onPressed: () => Navigator.pop(ctx, true),
-            child: Text('Hapus', style: TextStyle(color: LedgerTheme.expense)),
+            child: Text('Delete', style: TextStyle(color: LedgerTheme.expense)),
           ),
         ],
       ),
@@ -186,7 +195,7 @@ class _AccountCard extends StatelessWidget {
     return GestureDetector(
       onLongPress: onDelete,
       child: FadeIn(
-          child: Container(
+        child: Container(
           margin: const EdgeInsets.only(bottom: 12),
           padding: const EdgeInsets.all(18),
           decoration: BoxDecoration(
@@ -232,12 +241,9 @@ class _AccountCard extends StatelessWidget {
                               borderRadius: BorderRadius.circular(8),
                             ),
                             child: Text(
-                              'UTAMA',
+                              'DEFAULT',
                               style: TextStyle(
-                                // Chip accentDim is mode-independent dark;
-                                // pick readable foreground via theme helper.
-                                color: LedgerTheme.foregroundForColor(
-                                    LedgerTheme.accentDim),
+                                color: LedgerTheme.accent,
                                 fontSize: 10,
                                 fontWeight: FontWeight.w700,
                               ),
@@ -247,15 +253,14 @@ class _AccountCard extends StatelessWidget {
                       ],
                     ),
                     SizedBox(height: 2),
-                    Text(
-                      type,
-                      style: LedgerTheme.caption,
-                    ),
+                    Text(type, style: LedgerTheme.caption),
                   ],
                 ),
               ),
               Text(
-                idr((account['balance'] as num?)?.toDouble() ?? 0),
+                dashboard.mask
+                    ? '••••••'
+                    : idr((account['balance'] as num?)?.toDouble() ?? 0),
                 style: LedgerTheme.bodyMedium.copyWith(
                   fontSize: 15,
                   fontWeight: FontWeight.w700,
@@ -264,7 +269,8 @@ class _AccountCard extends StatelessWidget {
               ),
             ],
           ),
-        )),
-  );
+        ),
+      ),
+    );
   }
 }

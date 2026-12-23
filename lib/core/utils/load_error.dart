@@ -13,9 +13,14 @@ class LoadError {
 LoadError classifyLoadError(Object e) {
   if (e is DioException) {
     final code = e.response?.statusCode;
-    if (code == 401 || code == 403) {
+    if (code == 403) {
       return const LoadError(
-        message: 'Sesi berakhir. Silakan masuk kembali.',
+        message: 'Access denied. You are still signed in.',
+      );
+    }
+    if (code == 401) {
+      return const LoadError(
+        message: 'Session expired. Sign in again.',
         sessionExpired: true,
       );
     }
@@ -28,16 +33,13 @@ LoadError classifyLoadError(Object e) {
       case DioExceptionType.badCertificate:
       case DioExceptionType.unknown:
         return const LoadError(
-          message:
-              'Tidak bisa terhubung ke server. Periksa koneksi internet HP, lalu coba lagi.',
+          message: 'Cannot reach the server. Check your internet connection and try again.',
         );
       case DioExceptionType.badResponse:
-        return LoadError(
-          message: 'Server bermasalah (kode $code). Coba lagi nanti.',
-        );
+        return LoadError(message: 'Server error ($code). Try again later.');
       case DioExceptionType.cancel:
-        return const LoadError(message: 'Permintaan dibatalkan. Coba lagi.');
+        return const LoadError(message: 'Request canceled. Try again.');
     }
   }
-  return const LoadError(message: 'Terjadi kesalahan. Coba lagi.');
+  return const LoadError(message: 'Something went wrong. Try again.');
 }

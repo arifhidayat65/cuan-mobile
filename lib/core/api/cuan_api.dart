@@ -1,3 +1,6 @@
+﻿import 'dart:async';
+import 'dart:io';
+
 import 'package:cookie_jar/cookie_jar.dart';
 import 'package:dio/dio.dart';
 import 'package:dio_cookie_manager/dio_cookie_manager.dart';
@@ -9,6 +12,39 @@ import 'rate_limit_interceptor.dart';
 import 'secure_cookie_storage.dart';
 import 'session_interceptor.dart';
 
+bool retryableRead(DioException error) {
+  if (error.requestOptions.method.toUpperCase() != 'GET') return false;
+  return error.type == DioExceptionType.connectionError ||
+      error.type == DioExceptionType.connectionTimeout ||
+      error.type == DioExceptionType.receiveTimeout ||
+      {502, 503, 504}.contains(error.response?.statusCode);
+}
+
+class TwoFactorRequired implements Exception {
+  const TwoFactorRequired();
+}
+
+enum UserDeletion { deleted, emailVerificationRequired }
+
+String authActionError(Object error, {required String invalid}) {
+  if (error is FormatException) return 'Unexpected server response.';
+  if (error is DioException) {
+    final status = error.response?.statusCode;
+    final body = error.response?.data;
+    final code = body is Map ? body['code'] : null;
+    if (status == 404 ||
+        status == 405 ||
+        status == 501 ||
+        code == 'TOTP_NOT_CONFIGURED') {
+      return 'This feature is not available on the server yet.';
+    }
+    if (status == 429) return 'Too many attempts. Try again later.';
+    if (status == 400 || status == 401 || status == 403) return invalid;
+    if (status == null) return 'Connection lost. Try again.';
+  }
+  return 'Request failed. Try again later.';
+}
+
 /// API client for the Cuan backend.
 /// Uses persistent cookies (Better Auth session) via dio_cookie_manager.
 class CuanApi {
@@ -16,6 +52,22 @@ class CuanApi {
 
   late final Dio dio;
   bool _ready = false;
+  final _expired = StreamController<void>.broadcast(sync: true);
+  Stream<void> get expired => _expired.stream;
+  PersistCookieJar? _jar;
+  int _generation = 0;
+  int get sessionGeneration => _generation;
+  CancelToken _requests = CancelToken();
+  bool _ending = false;
+
+  void _rotate() {
+    _requests.cancel('Session changed');
+    _requests = CancelToken();
+    dio.options.extra['generation'] = ++_generation;
+  }
+
+  bool _stale(RequestOptions options) =>
+      options.extra['generation'] != _generation;
 
   /// Local login-state cache: avoids a network hit on every app start.
   /// Authoritative state still lives server-side; a 401 on any
@@ -35,53 +87,257 @@ class CuanApi {
         target: secureStorage,
       );
     } catch (_) {}
-    final jar = PersistCookieJar(storage: secureStorage);
+    var jar = PersistCookieJar(storage: secureStorage);
+    _jar = jar;
+    if (await _authState.read() == false) {
+      try {
+        await jar.deleteAll();
+      } catch (_) {
+        await secureStorage.clearSession();
+        jar = PersistCookieJar(storage: secureStorage);
+        _jar = jar;
+      }
+    }
     dio = Dio(
       BaseOptions(
         baseUrl: baseUrl,
+        extra: {'generation': _generation},
         connectTimeout: const Duration(seconds: 15),
         receiveTimeout: const Duration(seconds: 30),
         headers: {
           'Content-Type': 'application/json',
-          'x-timezone': 'Asia/Jakarta',
+          'x-timezone': 'America/New_York',
         },
       ),
     );
-    dio.interceptors.add(CookieManager(jar));
+    dio.interceptors.add(
+      InterceptorsWrapper(
+        onRequest: (options, handler) {
+          if (_stale(options) ||
+              (_ending &&
+                  options.path != '/auth/api/sign-out' &&
+                  !(options.path == '/api/fcm-tokens' &&
+                      options.method == 'DELETE'))) {
+            return handler.reject(
+              DioException(
+                requestOptions: options,
+                type: DioExceptionType.cancel,
+              ),
+            );
+          }
+          options.cancelToken ??= _requests;
+          handler.next(options);
+        },
+        onResponse: (response, handler) {
+          if (_stale(response.requestOptions)) {
+            return handler.reject(
+              DioException(
+                requestOptions: response.requestOptions,
+                type: DioExceptionType.cancel,
+              ),
+            );
+          }
+          handler.next(response);
+        },
+        onError: (error, handler) {
+          if (_stale(error.requestOptions)) return handler.reject(error);
+          handler.next(error);
+        },
+      ),
+    );
     dio.interceptors.add(RateLimitInterceptor());
+    dio.interceptors.add(CookieManager(jar));
     dio.interceptors.add(
       SessionInvalidatedInterceptor(
-        onSessionInvalidated: () => _authState.clear(),
+        shouldInvalidate: (request) =>
+            !_ending &&
+            !_stale(request) &&
+            request.extra['ignoreAuthFailure'] != true &&
+            !request.path.startsWith('/auth/api/sign-'),
+        onSessionInvalidated: () async {
+          _expired.add(null);
+          await _authState.clear();
+        },
       ),
     );
     _ready = true;
   }
 
   /// Cached login check: trusts the local cache and skips the network.
-  /// On first run (cache empty) it verifies once via the network and caches
+  /// With no cache, verify only if a session cookie might exist and cache
   /// the result. A stale `true` self-heals: the first authenticated call
   /// that returns 401 clears the cache (see [SessionInvalidatedInterceptor]).
   Future<bool> get isLoggedIn async {
     final cached = await _authState.read();
     if (cached != null) return cached;
     try {
+      final jar = _jar;
+      if (jar != null) {
+        final cookies = await jar.loadForRequest(
+          Uri.parse('$baseUrl/api/financial-accounts'),
+        );
+        if (cookies.isEmpty) return false;
+      }
       final res = await dio.get('/api/financial-accounts');
       final ok = res.statusCode == 200;
       await _authState.write(ok);
       return ok;
-    } catch (_) {
-      await _authState.write(false);
+    } on DioException catch (error) {
+      if (error.response?.statusCode == 401) await _authState.clear();
       return false;
     }
   }
 
   Future<void> signIn(String email, String password) async {
-    await dio.post(
-      '/auth/api/sign-in/email',
-      data: {'email': email, 'password': password},
-      options: Options(headers: {'Origin': baseUrl}),
-    );
+    await _jar?.deleteAll();
+    await _authState.write(false);
+    final result = await _authPost('/sign-in/email', {
+      'email': email,
+      'password': password,
+    });
+    if (result is Map && result['twoFactorRedirect'] == true) {
+      throw const TwoFactorRequired();
+    }
+    if (!_isAuthResult(result)) {
+      // A gateway may omit the token from a cookie-based sign-in response.
+      // Require the server to confirm that cookie before caching the login.
+      await currentAuthSession();
+    }
+    _rotate();
     await _authState.write(true);
+  }
+
+  Future<dynamic> _authPost(String path, Map<String, dynamic> payload) async {
+    final response = await dio.post(
+      '/auth/api$path',
+      data: payload,
+      options: Options(
+        headers: {'Origin': baseUrl},
+        extra: {'ignoreAuthFailure': true},
+      ),
+    );
+    return _authPayload(response.data);
+  }
+
+  dynamic _authPayload(dynamic body) =>
+      body is Map && body.containsKey('data') ? body['data'] : body;
+
+  void _requireStatus(dynamic result) {
+    if (result is! Map || result['status'] != true) {
+      throw const FormatException('Unexpected authentication response');
+    }
+  }
+
+  bool _isAuthResult(dynamic result) =>
+      result is Map &&
+      result['user'] is Map &&
+      result['token'] is String &&
+      (result['token'] as String).isNotEmpty;
+
+  Future<Map<String, dynamic>> currentAuthSession() async {
+    final response = await dio.get('/auth/api/get-session');
+    final result = _authPayload(response.data);
+    if (result is! Map ||
+        result['user'] is! Map ||
+        (result['user'] as Map)['id'] is! String ||
+        ((result['user'] as Map)['id'] as String).isEmpty) {
+      throw const FormatException('Missing authentication session');
+    }
+    return Map<String, dynamic>.from(result);
+  }
+
+  Future<List<Map<String, dynamic>>> listAuthSessions() async {
+    final response = await dio.get('/auth/api/list-sessions');
+    final result = _authPayload(response.data);
+    if (result is! List) {
+      throw const FormatException('Unexpected session list');
+    }
+    return List<Map<String, dynamic>>.from(result);
+  }
+
+  Future<void> revokeAuthSession(String token) async =>
+      _requireStatus(await _authPost('/revoke-session', {'token': token}));
+
+  Future<void> revokeAllAuthSessions() async =>
+      _requireStatus(await _authPost('/revoke-sessions', {}));
+
+  Future<void> requestPasswordReset(String email) async => _requireStatus(
+    await _authPost('/request-password-reset', {'email': email}),
+  );
+
+  Future<void> resetPassword(String token, String newPassword) async =>
+      _requireStatus(
+        await _authPost('/reset-password', {
+          'token': token,
+          'newPassword': newPassword,
+        }),
+      );
+
+  Future<UserDeletion> deleteUser(String password, {String? token}) async {
+    final result = await _authPost('/delete-user', {
+      'password': password,
+      if (token != null) 'token': token,
+    });
+    if (result is Map && result['success'] == true) {
+      switch (result['message']) {
+        case 'User deleted':
+          return UserDeletion.deleted;
+        case 'Verification email sent':
+          return UserDeletion.emailVerificationRequired;
+      }
+    }
+    throw const FormatException('Unexpected account deletion response');
+  }
+
+  Future<({String secret, List<String> backupCodes})> enableTotp(
+    String password,
+  ) async {
+    final result = await _authPost('/two-factor/enable', {
+      'password': password,
+    });
+    if (result is Map &&
+        result['totpURI'] is String &&
+        result['backupCodes'] is List) {
+      final uri = Uri.tryParse(result['totpURI'] as String);
+      final secret = uri?.queryParameters['secret'];
+      if (uri?.scheme == 'otpauth' &&
+          uri?.host == 'totp' &&
+          secret != null &&
+          secret.isNotEmpty) {
+        return (
+          secret: secret,
+          backupCodes: List<String>.from(result['backupCodes'] as List),
+        );
+      }
+    }
+    throw const FormatException('Unexpected authenticator setup response');
+  }
+
+  Future<void> disableTotp(String password) async => _requireStatus(
+    await _authPost('/two-factor/disable', {'password': password}),
+  );
+
+  Future<void> verifyTotp(
+    String code, {
+    bool login = false,
+    bool backup = false,
+  }) async {
+    final result = await _authPost(
+      backup ? '/two-factor/verify-backup-code' : '/two-factor/verify-totp',
+      {'code': code, 'trustDevice': false},
+    );
+    if (!_isAuthResult(result)) {
+      throw const FormatException('Unexpected authentication response');
+    }
+    if (login) {
+      _rotate();
+      await _authState.write(true);
+    }
+  }
+
+  Future<void> cancelTotpLogin() async {
+    await _jar?.deleteAll();
+    await _authState.write(false);
   }
 
   Future<void> signUp(String name, String email, String password) async {
@@ -95,22 +351,44 @@ class CuanApi {
     await _authState.write(false);
   }
 
+  // Invalidate in-flight work immediately, before best-effort FCM cleanup.
+  Future<void> beginLogout() async {
+    if (!_ready || _ending) return;
+    _ending = true;
+    _rotate();
+    await _authState.clear();
+  }
+
   Future<void> signOut() async {
     try {
-      await dio.post('/auth/api/sign-out');
-    } catch (e) {
-      // Best-effort sign-out: log in debug so failures are visible to devs,
-      // but don't block the user from being signed out locally.
-      debugPrint('CuanApi.signOut failed: $e');
-    } finally {
+      await beginLogout();
       await _authState.clear();
+      try {
+        await dio
+            .post('/auth/api/sign-out')
+            .timeout(const Duration(seconds: 5));
+      } catch (_) {
+        // Local revocation must also work without a network.
+      }
+    } finally {
+      _rotate();
+      try {
+        await _jar?.deleteAll();
+      } catch (_) {
+        await SecureCookieStorage().clearSession();
+        rethrow;
+      } finally {
+        _ending = false;
+      }
     }
   }
 
   /// Register this device for push notifications (FCM).
   Future<void> registerFcmToken(String token) async {
-    await dio
-        .post('/api/fcm-tokens', data: {'token': token, 'platform': 'android'});
+    await dio.post(
+      '/api/fcm-tokens',
+      data: {'token': token, 'platform': Platform.isIOS ? 'ios' : 'android'},
+    );
   }
 
   /// Remove this device's push token (call before sign-out while authed).
@@ -124,8 +402,28 @@ class CuanApi {
     }
   }
 
+  // Retry one transient read only. A session change must never replay a request
+  // under a different account. Writes always require an explicit user action.
+  Future<Response<dynamic>> _read(
+    String path, {
+    Map<String, dynamic>? queryParameters,
+  }) async {
+    final generation = _generation;
+    Future<Response<dynamic>> send() =>
+        dio.get(path, queryParameters: queryParameters);
+    try {
+      return await send();
+    } on DioException catch (error) {
+      if (!retryableRead(error) || generation != _generation || _ending)
+        rethrow;
+      await Future<void>.delayed(const Duration(milliseconds: 650));
+      if (generation != _generation || _ending) rethrow;
+      return send();
+    }
+  }
+
   Future<List<Map<String, dynamic>>> accounts() async {
-    final res = await dio.get('/api/financial-accounts');
+    final res = await _read('/api/financial-accounts');
     return List<Map<String, dynamic>>.from(res.data['data'] as List);
   }
 
@@ -136,11 +434,14 @@ class CuanApi {
     required String type,
     double? initialBalance,
   }) async {
-    final res = await dio.post('/api/financial-accounts', data: {
-      'name': name,
-      'type': type,
-      if (initialBalance != null) 'initialBalance': initialBalance,
-    });
+    final res = await dio.post(
+      '/api/financial-accounts',
+      data: {
+        'name': name,
+        'type': type,
+        if (initialBalance != null) 'initialBalance': initialBalance,
+      },
+    );
     return Map<String, dynamic>.from(res.data['data'] as Map);
   }
 
@@ -150,8 +451,10 @@ class CuanApi {
   }
 
   Future<List<Map<String, dynamic>>> transactions({int limit = 50}) async {
-    final res =
-        await dio.get('/api/transactions', queryParameters: {'limit': limit});
+    final res = await _read(
+      '/api/transactions',
+      queryParameters: {'limit': limit},
+    );
     final data = res.data['data'];
     if (data is List) return List<Map<String, dynamic>>.from(data);
     if (data is Map && data['items'] is List) {
@@ -166,7 +469,7 @@ class CuanApi {
     required String to,
   }) async {
     try {
-      final res = await dio.get(
+      final res = await _read(
         '/api/transactions/stats',
         queryParameters: {'from': from, 'to': to},
       );
@@ -183,13 +486,12 @@ class CuanApi {
   }
 
   Future<List<Map<String, dynamic>>> budgets(String month) async {
-    final res =
-        await dio.get('/api/budgets', queryParameters: {'month': month});
+    final res = await _read('/api/budgets', queryParameters: {'month': month});
     return List<Map<String, dynamic>>.from(res.data['data'] as List);
   }
 
   Future<List<Map<String, dynamic>>> categories() async {
-    final res = await dio.get('/api/categories');
+    final res = await _read('/api/categories');
     return List<Map<String, dynamic>>.from(res.data['data'] as List);
   }
 
@@ -198,9 +500,9 @@ class CuanApi {
       '/api/chat/',
       data: {
         'message': message,
-        'locale': 'id',
+        'locale': 'en',
         'history': [],
-        'timezone': 'Asia/Jakarta',
+        'timezone': 'America/New_York',
       },
     );
     return Map<String, dynamic>.from(res.data['data'] as Map);
@@ -248,17 +550,14 @@ class CuanApi {
   }) async {
     await dio.post(
       '/auth/api/change-password',
-      data: {
-        'currentPassword': currentPassword,
-        'newPassword': newPassword,
-      },
+      data: {'currentPassword': currentPassword, 'newPassword': newPassword},
     );
   }
 
   // --- Recurring transactions ---
 
   Future<List<Map<String, dynamic>>> recurring() async {
-    final res = await dio.get('/api/recurring');
+    final res = await _read('/api/recurring');
     final data = res.data['data'] as List;
     return data.cast<Map<String, dynamic>>();
   }
@@ -283,7 +582,7 @@ class CuanApi {
   // --- Insights ---
 
   Future<Map<String, dynamic>> healthScore(String month) async {
-    final res = await dio.get(
+    final res = await _read(
       '/api/insights/health-score',
       queryParameters: {'month': month},
     );
@@ -293,7 +592,7 @@ class CuanApi {
   // --- Savings goals ---
 
   Future<List<Map<String, dynamic>>> savingsGoals() async {
-    final res = await dio.get('/api/savings-goals');
+    final res = await _read('/api/savings-goals');
     return (res.data['data'] as List).cast<Map<String, dynamic>>();
   }
 
@@ -302,8 +601,10 @@ class CuanApi {
   }
 
   Future<void> addFunds(String id, String amount) async {
-    await dio
-        .post('/api/savings-goals/$id/add-funds', data: {'amount': amount});
+    await dio.post(
+      '/api/savings-goals/$id/add-funds',
+      data: {'amount': amount},
+    );
   }
 
   Future<void> deleteSavingsGoal(String id) async {
@@ -313,7 +614,7 @@ class CuanApi {
   // --- Debts ---
 
   Future<List<Map<String, dynamic>>> debts({String? type}) async {
-    final res = await dio.get(
+    final res = await _read(
       '/api/debts',
       queryParameters: {if (type != null) 'type': type},
     );
@@ -335,7 +636,7 @@ class CuanApi {
   // --- Backup ---
 
   Future<Map<String, dynamic>> backupExport() async {
-    final res = await dio.get('/api/backup/export');
+    final res = await _read('/api/backup/export');
     return (res.data as Map).cast<String, dynamic>();
   }
 }

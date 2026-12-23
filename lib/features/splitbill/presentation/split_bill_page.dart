@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../core/theme/ledger_theme.dart';
@@ -20,10 +20,7 @@ class SplitBillPage extends StatelessWidget {
         appBar: AppBar(
           backgroundColor: LedgerTheme.bg,
           elevation: 0,
-          title: Text(
-            'Split Bill',
-            style: LedgerTheme.displaySerif(26),
-          ),
+          title: Text('Split Bill', style: LedgerTheme.displaySerif(26)),
         ),
         body: BlocBuilder<SplitBillCubit, SplitBillState>(
           builder: (context, state) {
@@ -34,7 +31,7 @@ class SplitBillPage extends StatelessWidget {
                 TextField(
                   keyboardType: TextInputType.number,
                   decoration: const InputDecoration(
-                    labelText: 'Total tagihan (Rp)',
+                    labelText: 'Bill total (IDR)',
                     border: OutlineInputBorder(),
                     prefixIcon: Icon(Icons.receipt_long_outlined),
                   ),
@@ -44,47 +41,45 @@ class SplitBillPage extends StatelessWidget {
                 TextField(
                   keyboardType: TextInputType.number,
                   decoration: const InputDecoration(
-                    labelText: 'Jumlah orang',
+                    labelText: 'Number of people',
                     border: OutlineInputBorder(),
                     prefixIcon: Icon(Icons.people_outline),
                   ),
                   onChanged: cubit.setPeople,
                 ),
                 const SizedBox(height: 24),
-                _sliderRow(
-                  'Pajak & servis',
-                  state.taxPercent,
-                  cubit.setTax,
-                ),
-                _sliderRow(
-                  'Tip',
-                  state.tipPercent,
-                  cubit.setTip,
-                ),
+                _sliderRow('Tax & service', state.taxPercent, cubit.setTax),
+                _sliderRow('Tip', state.tipPercent, cubit.setTip),
                 const SizedBox(height: 24),
                 FadeIn(
                   child: Container(
                     padding: const EdgeInsets.all(20),
                     decoration: BoxDecoration(
-                      gradient: LedgerTheme.accentGradient,
+                      color: LedgerTheme.accent,
                       borderRadius: BorderRadius.circular(20),
                     ),
                     child: Column(
                       children: [
-                        _resultRow('Subtotal', idr(state.total),
-                            LedgerTheme.onAccent.withValues(alpha: 0.7)),
                         _resultRow(
-                            'Pajak (${state.taxPercent.toStringAsFixed(0)}%)',
-                            idr(state.tax),
-                            LedgerTheme.onAccent.withValues(alpha: 0.7)),
+                          'Subtotal',
+                          idr(state.total),
+                          LedgerTheme.onAccent,
+                        ),
                         _resultRow(
-                            'Tip (${state.tipPercent.toStringAsFixed(0)}%)',
-                            idr(state.tip),
-                            LedgerTheme.onAccent.withValues(alpha: 0.7)),
+                          'Tax (${state.taxPercent.toStringAsFixed(0)}%)',
+                          idr(state.tax),
+                          LedgerTheme.onAccent,
+                        ),
+                        _resultRow(
+                          'Tip (${state.tipPercent.toStringAsFixed(0)}%)',
+                          idr(state.tip),
+                          LedgerTheme.onAccent,
+                        ),
                         Divider(
-                            color: LedgerTheme.onAccent.withValues(alpha: 0.2)),
+                          color: LedgerTheme.onAccent.withValues(alpha: 0.2),
+                        ),
                         _resultRow(
-                          'Per orang (${state.people} orang)',
+                          'Per person (${state.people} people)',
                           idr(state.perPerson),
                           LedgerTheme.onAccent,
                           bold: true,
@@ -111,8 +106,7 @@ class SplitBillPage extends StatelessWidget {
                         style: FilledButton.styleFrom(
                           backgroundColor: LedgerTheme.accent,
                           foregroundColor: LedgerTheme.onAccent,
-                          disabledBackgroundColor:
-                              LedgerTheme.surface2,
+                          disabledBackgroundColor: LedgerTheme.surface2,
                           disabledForegroundColor: LedgerTheme.muted,
                         ),
                         onPressed: canSave
@@ -126,10 +120,9 @@ class SplitBillPage extends StatelessWidget {
                                   strokeWidth: 2,
                                 ),
                               )
-                            : const Icon(Icons.bookmark_add_outlined,
-                                size: 20),
+                            : const Icon(Icons.bookmark_add_outlined, size: 20),
                         label: Text(
-                          'Simpan sebagai piutang',
+                          'Save as receivable',
                           style: LedgerTheme.bodyLarge.copyWith(
                             fontWeight: FontWeight.w700,
                           ),
@@ -147,8 +140,10 @@ class SplitBillPage extends StatelessWidget {
   }
 
   Future<void> _showSaveDialog(
-      BuildContext context, SplitBillCubit cubit) async {
-    final labelCtrl = TextEditingController(text: 'Patungan');
+    BuildContext context,
+    SplitBillCubit cubit,
+  ) async {
+    final labelCtrl = TextEditingController(text: 'Split bill');
     var saving = false;
     final ok = await showDialog<bool>(
       context: context,
@@ -158,15 +153,14 @@ class SplitBillPage extends StatelessWidget {
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(LedgerTheme.radiusCard),
           ),
-          title: Text('Simpan split bill',
-              style: LedgerTheme.headlineMedium),
+          title: Text('Save split bill', style: LedgerTheme.headlineMedium),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                '${cubit.state.people - 1} orang berutang '
-                '${idr(cubit.receivableAmount)} ke kamu.',
+                '${cubit.state.people - 1} people owe you '
+                '${idr(cubit.receivableAmount)}.',
                 style: LedgerTheme.bodyMedium.copyWith(
                   color: LedgerTheme.muted,
                 ),
@@ -183,10 +177,8 @@ class SplitBillPage extends StatelessWidget {
           ),
           actions: [
             TextButton(
-              onPressed:
-                  saving ? null : () => Navigator.pop(ctx, false),
-              child: Text('Batal',
-                  style: TextStyle(color: LedgerTheme.muted)),
+              onPressed: saving ? null : () => Navigator.pop(ctx, false),
+              child: Text('Cancel', style: TextStyle(color: LedgerTheme.muted)),
             ),
             FilledButton(
               style: FilledButton.styleFrom(
@@ -197,8 +189,7 @@ class SplitBillPage extends StatelessWidget {
                   ? null
                   : () async {
                       setState(() => saving = true);
-                      final saved =
-                          await cubit.save(label: labelCtrl.text);
+                      final saved = await cubit.save(label: labelCtrl.text);
                       if (ctx.mounted) Navigator.pop(ctx, saved);
                     },
               child: saving
@@ -207,7 +198,7 @@ class SplitBillPage extends StatelessWidget {
                       height: 18,
                       child: CircularProgressIndicator(strokeWidth: 2),
                     )
-                  : const Text('Simpan'),
+                  : const Text('Save'),
             ),
           ],
         ),
@@ -218,38 +209,45 @@ class SplitBillPage extends StatelessWidget {
     if (ok == true) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: const Text('Tersimpan di Piutang'),
+          content: const Text('Saved to receivables'),
           action: SnackBarAction(
-            label: 'Lihat',
-            onPressed: () => Navigator.of(context).push(
-              MaterialPageRoute(builder: (_) => const DebtsPage()),
-            ),
+            label: 'View',
+            onPressed: () =>
+                Navigator.of(context)
+                    .push(MaterialPageRoute(builder: (_) => const DebtsPage())),
           ),
         ),
       );
     } else if (ok == false && cubit.state.saveError != null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(cubit.state.saveError!)),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(cubit.state.saveError!)));
     }
   }
 
   Widget _sliderRow(
-      String label, double value, ValueChanged<double> onChanged) {
+    String label,
+    double value,
+    ValueChanged<double> onChanged,
+  ) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Text(label,
-                style: LedgerTheme.bodyMedium.copyWith(
-                    fontWeight: FontWeight.w600)),
-            Text('${value.toStringAsFixed(0)}%',
-                style: LedgerTheme.bodyMedium.copyWith(
-                  fontWeight: FontWeight.w700,
-                  fontFeatures: const [FontFeature.tabularFigures()],
-                )),
+            Text(
+              label,
+              style: LedgerTheme.bodyMedium.copyWith(
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            Text(
+              '${value.toStringAsFixed(0)}%',
+              style: LedgerTheme.bodyMedium.copyWith(
+                fontWeight: FontWeight.w700,
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
+            ),
           ],
         ),
         Slider(
@@ -263,23 +261,33 @@ class SplitBillPage extends StatelessWidget {
     );
   }
 
-  Widget _resultRow(String label, String value, Color color,
-      {bool bold = false}) {
+  Widget _resultRow(
+    String label,
+    String value,
+    Color color, {
+    bool bold = false,
+  }) {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 4),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text(label,
-              style: LedgerTheme.bodyMedium.copyWith(
-                  color: color,
-                  fontWeight: bold ? FontWeight.w700 : FontWeight.w400)),
-          Text(value,
-              style: LedgerTheme.bodyLarge.copyWith(
-                  color: color,
-                  fontWeight: FontWeight.w700,
-                  fontFeatures: const [FontFeature.tabularFigures()],
-                  fontSize: bold ? 20 : 14)),
+          Text(
+            label,
+            style: LedgerTheme.bodyMedium.copyWith(
+              color: color,
+              fontWeight: bold ? FontWeight.w700 : FontWeight.w400,
+            ),
+          ),
+          Text(
+            value,
+            style: LedgerTheme.bodyLarge.copyWith(
+              color: color,
+              fontWeight: FontWeight.w700,
+              fontFeatures: const [FontFeature.tabularFigures()],
+              fontSize: bold ? 20 : 14,
+            ),
+          ),
         ],
       ),
     );

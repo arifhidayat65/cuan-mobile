@@ -1,3 +1,6 @@
+import 'package:cuan_mobile/core/api/cuan_api.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
 import 'dart:typed_data';
 
 import 'package:cuan_mobile/core/api/session_interceptor.dart';
@@ -30,13 +33,21 @@ Dio _dioWithInterceptor({
   return Dio()
     ..httpClientAdapter = _FakeAdapter(statusCode)
     ..interceptors.add(
-      SessionInvalidatedInterceptor(
-        onSessionInvalidated: onSessionInvalidated,
-      ),
+      SessionInvalidatedInterceptor(onSessionInvalidated: onSessionInvalidated),
     );
 }
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  test('temporary outage does not permanently cache logout', () async {
+    SharedPreferences.setMockInitialValues({});
+    final client = CuanApi()
+      ..dio = Dio(BaseOptions(baseUrl: 'https://example.com'));
+    client.dio.httpClientAdapter = _FakeAdapter(503);
+    expect(await client.isLoggedIn, isFalse);
+    client.dio.httpClientAdapter = _FakeAdapter(200);
+    expect(await client.isLoggedIn, isTrue);
+  });
   group('SessionInvalidatedInterceptor', () {
     test('401 triggers onSessionInvalidated', () async {
       var invalidated = false;

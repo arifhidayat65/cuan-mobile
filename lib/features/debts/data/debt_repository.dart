@@ -10,14 +10,13 @@ class DebtRepository {
     required String amount,
     String? description,
     String? dueDate,
-  }) =>
-      api.createDebt({
-        'type': type,
-        'personName': personName,
-        'amount': amount,
-        if (description != null) 'description': description,
-        if (dueDate != null) 'dueDate': dueDate,
-      });
+  }) => api.createDebt({
+    'type': type,
+    'personName': personName,
+    'amount': amount,
+    if (description != null) 'description': description,
+    if (dueDate != null) 'dueDate': dueDate,
+  });
 
   Future<void> pay(String id, String amount) => api.payDebt(id, amount);
 

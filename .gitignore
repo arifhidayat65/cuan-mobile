@@ -31,6 +31,21 @@ windows/flutter/generated_plugin_registrant.*
 # Linux
 linux/flutter/generated_plugin_registrant.*
 
+# Private platform configuration
+android/app/google-services.json
+ios/Runner/GoogleService-Info.plist
+
+# Signing — keystore and passwords never go into version control
+android/key.properties
+*.p12
+*.jks
+*.keystore
+*.dpapi
+*.pem
+
+# Local design context (generated source snapshots)
+.superdesign/init/
+
 # Misc
 .DS_Store
 *.iml

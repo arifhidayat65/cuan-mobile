@@ -1,4 +1,8 @@
-import 'package:flutter/material.dart';
+﻿import '../../activity/bloc/activity_cubit.dart';
+import '../../activity/presentation/report_page.dart';
+import '../../home/bloc/home_cubit.dart';
+
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:speech_to_text/speech_recognition_error.dart';
 import 'package:speech_to_text/speech_to_text.dart';
@@ -29,9 +33,9 @@ class _AssistantPageState extends State<AssistantPage> {
   late final _speech = widget.speech ?? SpeechToText();
 
   static const _suggestions = [
-    'Kopi 25rb',
-    'Berapa saldo dompetku?',
-    'Pengeluaran makan minggu ini?',
+    'Coffee \.50',
+    'What is my account balance?',
+    'Food expenses this week?',
   ];
 
   @override
@@ -46,24 +50,23 @@ class _AssistantPageState extends State<AssistantPage> {
     final cubit = context.read<AssistantCubit>();
     if (cubit.state.listening) {
       await _speech.stop();
-      cubit.setListening(false);
+      if (mounted) cubit.setListening(false);
       return;
     }
     SpeechRecognitionError? lastError;
     final available = await _speech.initialize(
       onError: (e) {
         lastError = e;
-        cubit.setListening(false);
+        if (mounted) cubit.setListening(false);
       },
       onStatus: (s) {
         if (s == 'done' || s == 'notListening') {
-          cubit.setListening(false);
+          if (mounted) cubit.setListening(false);
         }
       },
     );
+    if (!mounted) return;
     if (!available) {
-      // Silent failure was QA finding #6 — tell the user what happened.
-      if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(micFailureMessage(classifyMicFailure(lastError))),
@@ -75,26 +78,25 @@ class _AssistantPageState extends State<AssistantPage> {
     cubit.setListening(true);
     await _speech.listen(
       onResult: (r) {
+        if (!mounted) return;
         _ctrl.text = r.recognizedWords;
         cubit.setRecognized(r.recognizedWords);
       },
-      listenOptions: SpeechListenOptions(
-        localeId: 'id_ID',
-      ),
+      listenOptions: SpeechListenOptions(localeId: 'en_US'),
     );
   }
 
   void _send([String? preset]) {
     final text = (preset ?? _ctrl.text).trim();
-    if (text.isEmpty) return;
-    _ctrl.clear();
+    if (text.isEmpty || context.read<AssistantCubit>().state.busy) return;
+    if (preset == null) _ctrl.clear();
     context.read<AssistantCubit>().send(text);
     _jump();
   }
 
   void _jump() {
-    Future.delayed(const Duration(milliseconds: 120), () {
-      if (_scroll.hasClients) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _scroll.hasClients) {
         _scroll.animateTo(
           _scroll.position.maxScrollExtent,
           duration: const Duration(milliseconds: 250),
@@ -123,12 +125,32 @@ class _AssistantPageState extends State<AssistantPage> {
             SizedBox(width: 8),
             Text(
               'Assistant',
-              style: LedgerTheme.bodyLarge
-                  .copyWith(fontWeight: FontWeight.w600),
+              style: LedgerTheme.bodyLarge.copyWith(
+                fontWeight: FontWeight.w600,
+              ),
             ),
           ],
         ),
         actions: [
+          IconButton(
+            tooltip: 'Financial insights',
+            icon: const Icon(Icons.insights_outlined),
+            onPressed: () {
+              final home = context.read<HomeCubit>().state;
+              final rows = context.read<ActivityCubit>().state.transactions;
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => ReportPage(
+                    rows: rows,
+                    accounts: home.accounts,
+                    balance: home.accounts.isEmpty ? null : home.total,
+                    showInsights: true,
+                  ),
+                ),
+              );
+            },
+          ),
           IconButton(
             icon: Icon(Icons.delete_outline, color: LedgerTheme.muted),
             onPressed: () => context.read<AssistantCubit>().clear(),
@@ -147,8 +169,7 @@ class _AssistantPageState extends State<AssistantPage> {
                   return ListView.builder(
                     controller: _scroll,
                     padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-                    itemCount:
-                        isEmpty ? 1 : msgs.length + (state.busy ? 1 : 0),
+                    itemCount: isEmpty ? 1 : msgs.length + (state.busy ? 1 : 0),
                     itemBuilder: (ctx, i) {
                       if (isEmpty) {
                         return const _WelcomeBlock();
@@ -179,8 +200,9 @@ class _AssistantPageState extends State<AssistantPage> {
                           label: Text(_suggestions[i]),
                           backgroundColor: LedgerTheme.surface,
                           side: BorderSide(color: LedgerTheme.border),
-                          labelStyle: LedgerTheme.bodyMedium
-                              .copyWith(fontSize: 13),
+                          labelStyle: LedgerTheme.bodyMedium.copyWith(
+                            fontSize: 13,
+                          ),
                           onPressed: () => _send(_suggestions[i]),
                         ),
                       ),
@@ -199,7 +221,7 @@ class _AssistantPageState extends State<AssistantPage> {
                       controller: _ctrl,
                       style: LedgerTheme.bodyMedium,
                       decoration: InputDecoration(
-                        hintText: 'Ceritakan ke Cuan…',
+                        hintText: 'Message Cuan…',
                         contentPadding: EdgeInsets.symmetric(
                           horizontal: 18,
                           vertical: 14,
@@ -244,7 +266,7 @@ class _AssistantPageState extends State<AssistantPage> {
                                 Icons.arrow_upward,
                                 color: disabled
                                     ? LedgerTheme.muted
-                                    : LedgerTheme.bg,
+                                    : LedgerTheme.onAccent,
                               ),
                               onPressed: disabled ? null : () => _send(),
                             ),
@@ -293,13 +315,13 @@ class _WelcomeBlock extends StatelessWidget {
             ),
             const SizedBox(height: 16),
             Text(
-              'Mau catat apa hari ini?',
+              'What would you like to record?',
               style: LedgerTheme.headlineMedium.copyWith(fontSize: 18),
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: 8),
             Text(
-              'Ceritakan pengeluaranmu dengan bahasa sehari-hari, saya yang mencatatnya.',
+              'Describe your spending in your own words and I’ll record it.',
               style: LedgerTheme.caption,
               textAlign: TextAlign.center,
             ),
@@ -324,14 +346,10 @@ class _Bubble extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
           decoration: BoxDecoration(
             color: LedgerTheme.accentDim,
-            borderRadius: BorderRadius.circular(20).copyWith(
-              bottomRight: const Radius.circular(6),
-            ),
+            borderRadius: BorderRadius.circular(20)
+                .copyWith(bottomRight: const Radius.circular(6)),
           ),
-          child: Text(
-            msg.text,
-            style: LedgerTheme.bodyMedium,
-          ),
+          child: Text(msg.text, style: LedgerTheme.bodyMedium),
         ),
       );
     }
@@ -342,9 +360,8 @@ class _Bubble extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
         decoration: BoxDecoration(
           color: LedgerTheme.surface,
-          borderRadius: BorderRadius.circular(20).copyWith(
-            bottomLeft: Radius.circular(6),
-          ),
+          borderRadius: BorderRadius.circular(20)
+              .copyWith(bottomLeft: Radius.circular(6)),
           border: Border.all(color: LedgerTheme.border),
         ),
         child: Column(
@@ -397,7 +414,7 @@ class _TxCard extends StatelessWidget {
             ),
           ),
           Text(
-            idr(amount),
+            '${isIncome ? '+' : '−'}${idr(amount.abs())}',
             style: LedgerTheme.bodyMedium.copyWith(
               fontSize: 13,
               fontWeight: FontWeight.w600,
@@ -446,9 +463,8 @@ class _TypingBubbleState extends State<_TypingBubble>
         padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
         decoration: BoxDecoration(
           color: LedgerTheme.surface,
-          borderRadius: BorderRadius.circular(20).copyWith(
-            bottomLeft: Radius.circular(6),
-          ),
+          borderRadius: BorderRadius.circular(20)
+              .copyWith(bottomLeft: Radius.circular(6)),
           border: Border.all(color: LedgerTheme.border),
         ),
         child: AnimatedBuilder(
@@ -539,7 +555,9 @@ class _MicButtonState extends State<_MicButton>
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
                     border: Border.all(
-                      color: LedgerTheme.rose.withValues(alpha: 0.7 * (1 - t)),
+                      color: LedgerTheme.expense.withValues(
+                        alpha: 0.7 * (1 - t),
+                      ),
                       width: 2,
                     ),
                   ),
@@ -550,15 +568,15 @@ class _MicButtonState extends State<_MicButton>
             width: 50,
             height: 50,
             decoration: BoxDecoration(
-              color: listening ? LedgerTheme.rose : LedgerTheme.surface2,
+              color: listening ? LedgerTheme.expense : LedgerTheme.surface2,
               shape: BoxShape.circle,
               border: Border.all(color: LedgerTheme.border),
             ),
             child: IconButton(
-              tooltip: 'Input suara',
+              tooltip: 'Voice input',
               icon: Icon(
                 listening ? Icons.stop : Icons.mic,
-                color: listening ? Colors.white : LedgerTheme.text,
+                color: listening ? LedgerTheme.onAccent : LedgerTheme.text,
               ),
               onPressed: widget.onPressed,
             ),

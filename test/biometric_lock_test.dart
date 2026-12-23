@@ -1,8 +1,9 @@
 import 'package:cuan_mobile/core/security/biometric_service.dart';
 import 'package:cuan_mobile/features/auth/bloc/app_gate_cubit.dart';
 import 'package:cuan_mobile/features/auth/presentation/app_lock_screen.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:local_auth/local_auth.dart';
 import 'package:local_auth_platform_interface/local_auth_platform_interface.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -45,6 +46,7 @@ void main() {
   setUp(() {
     SharedPreferences.setMockInitialValues({});
     BiometricService.resetInstance();
+    FlutterSecureStorage.setMockInitialValues({});
   });
 
   tearDown(() {
@@ -52,14 +54,12 @@ void main() {
   });
 
   group('AppGateCubit.checkGates', () {
-    test('locked when biometric enabled, available, onboarding done',
-        () async {
+    test('locked when biometric enabled, available, onboarding done', () async {
       SharedPreferences.setMockInitialValues({
         'biometric_enabled': true,
         'onboarding_done': true,
       });
-      BiometricService.testInstance =
-          BiometricService.forTest(FakeLocalAuth());
+      BiometricService.testInstance = BiometricService.forTest(FakeLocalAuth());
 
       final cubit = AppGateCubit();
       await cubit.checkGates();
@@ -74,8 +74,7 @@ void main() {
         'biometric_enabled': false,
         'onboarding_done': true,
       });
-      BiometricService.testInstance =
-          BiometricService.forTest(FakeLocalAuth());
+      BiometricService.testInstance = BiometricService.forTest(FakeLocalAuth());
 
       final cubit = AppGateCubit();
       await cubit.checkGates();
@@ -84,7 +83,7 @@ void main() {
       await cubit.close();
     });
 
-    test('not locked when device has no biometrics', () async {
+    test('remains locked when enabled but unavailable', () async {
       SharedPreferences.setMockInitialValues({
         'biometric_enabled': true,
         'onboarding_done': true,
@@ -96,9 +95,23 @@ void main() {
       final cubit = AppGateCubit();
       await cubit.checkGates();
 
-      expect(cubit.state.locked, isFalse);
+      expect(cubit.state.locked, isTrue);
       await cubit.close();
     });
+  });
+
+  test('lock again when leaving the foreground after unlocking', () async {
+    SharedPreferences.setMockInitialValues({
+      'biometric_enabled': true,
+      'onboarding_done': true,
+    });
+    final gate = AppGateCubit();
+    await gate.checkGates();
+    gate.unlock();
+    gate.noteHidden();
+    await gate.protectOnResume();
+    expect(gate.state.locked, isTrue);
+    await gate.close();
   });
 
   group('AppLockScreen', () {
@@ -135,7 +148,7 @@ void main() {
 
       expect(unlocked, 0);
       expect(fake.authCalls, 1);
-      expect(find.text('Verifikasi gagal. Coba lagi.'), findsOneWidget);
+      expect(find.text('Verification failed. Try again.'), findsOneWidget);
     });
   });
 }

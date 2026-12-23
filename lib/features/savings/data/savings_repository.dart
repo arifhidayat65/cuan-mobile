@@ -8,12 +8,11 @@ class SavingsGoalRepository {
     required String name,
     required String targetAmount,
     String? deadline,
-  }) =>
-      api.createSavingsGoal({
-        'name': name,
-        'targetAmount': targetAmount,
-        if (deadline != null) 'deadline': deadline,
-      });
+  }) => api.createSavingsGoal({
+    'name': name,
+    'targetAmount': targetAmount,
+    if (deadline != null) 'deadline': deadline,
+  });
 
   Future<void> addFunds(String id, String amount) => api.addFunds(id, amount);
 

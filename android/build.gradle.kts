@@ -6,7 +6,7 @@ buildscript {
     dependencies {
         // Google Services plugin (Firebase). Applied in :app only when
         // google-services.json exists — see android/app/build.gradle.kts.
-        classpath("com.google.gms:google-services:4.4.2")
+        classpath("com.google.gms:google-services:4.4.4")
     }
 }
 

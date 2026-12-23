@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Subtle entrance animation (Magic UI: fade-in on page load).
 /// Wraps list items / sections with staggered delay support.
@@ -25,10 +25,11 @@ class FadeIn extends StatelessWidget {
       duration: duration + delay,
       curve: Curves.easeOutCubic,
       builder: (context, value, child) {
-        final t = ((value * (duration.inMilliseconds + delay.inMilliseconds) -
-                    delay.inMilliseconds) /
-                duration.inMilliseconds)
-            .clamp(0.0, 1.0);
+        final t =
+            ((value * (duration.inMilliseconds + delay.inMilliseconds) -
+                        delay.inMilliseconds) /
+                    duration.inMilliseconds)
+                .clamp(0.0, 1.0);
         return Opacity(
           opacity: t,
           child: Transform.translate(

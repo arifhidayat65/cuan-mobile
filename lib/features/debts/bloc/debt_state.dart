@@ -36,6 +36,11 @@ final class DebtState extends Equatable {
   }
 
   @override
-  List<Object?> get props =>
-      [status, items, filter, errorMessage, sessionExpired];
+  List<Object?> get props => [
+    status,
+    items,
+    filter,
+    errorMessage,
+    sessionExpired,
+  ];
 }

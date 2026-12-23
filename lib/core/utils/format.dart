@@ -1,25 +1,27 @@
 import 'package:intl/intl.dart';
 
-final _idr = NumberFormat.currency(
-  locale: 'id_ID',
-  symbol: 'Rp',
-  decimalDigits: 0,
+/// US Dollar formatter — target market is the United States.
+final _usd = NumberFormat.currency(
+  locale: 'en_US',
+  symbol: '\$',
+  decimalDigits: 2,
 );
 
-/// "Rp23.457.398" — tight thousand separators.
-String idr(num value) => _idr.format(value).replaceAll('Rp', 'Rp');
+/// "\$23.50" — standard USD with cents.
+String idr(num value) => _usd.format(value);
 
+/// Compact USD: "\$1.5M", "\$23K", "\$500"
 String idrCompact(num value) {
-  if (value >= 1000000000) {
-    return 'Rp${(value / 1000000000).toStringAsFixed(1)} M';
+  if (value >= 1_000_000_000) {
+    return '\$${(value / 1_000_000_000).toStringAsFixed(1)}B';
   }
-  if (value >= 1000000) {
-    return 'Rp${(value / 1000000).toStringAsFixed(1)} jt';
+  if (value >= 1_000_000) {
+    return '\$${(value / 1_000_000).toStringAsFixed(1)}M';
   }
-  if (value >= 1000) {
-    return 'Rp${(value / 1000).toStringAsFixed(0)} rb';
+  if (value >= 1_000) {
+    return '\$${(value / 1_000).toStringAsFixed(0)}K';
   }
-  return 'Rp${value.toStringAsFixed(0)}';
+  return '\$${value.toStringAsFixed(2)}';
 }
 
 String monthKey(DateTime d) =>
@@ -27,18 +29,18 @@ String monthKey(DateTime d) =>
 
 String monthLabel(DateTime d) {
   const months = [
-    'Januari',
-    'Februari',
-    'Maret',
+    'January',
+    'February',
+    'March',
     'April',
-    'Mei',
-    'Juni',
-    'Juli',
-    'Agustus',
+    'May',
+    'June',
+    'July',
+    'August',
     'September',
-    'Oktober',
+    'October',
     'November',
-    'Desember',
+    'December',
   ];
   return '${months[d.month - 1]} ${d.year}';
 }

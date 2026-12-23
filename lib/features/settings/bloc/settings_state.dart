@@ -38,11 +38,11 @@ final class SettingsState extends Equatable {
 
   @override
   List<Object?> get props => [
-        loading,
-        userName,
-        userEmail,
-        notificationsEnabled,
-        biometricEnabled,
-        biometricAvailable,
-      ];
+    loading,
+    userName,
+    userEmail,
+    notificationsEnabled,
+    biometricEnabled,
+    biometricAvailable,
+  ];
 }

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -24,21 +25,15 @@ class BackupResult {
   final String filePath;
 }
 
-/// Exports user data to a JSON file and opens the Android share sheet.
-///
-/// Dependencies are injectable so the flow is unit-testable without a device:
-/// - [exportData] defaults to [CuanApi.backupExport]
-/// - [documentsDir] defaults to [getApplicationDocumentsDirectory]
-/// - [shareFile] defaults to the native share sheet via MethodChannel
-///   `com.cuan.app/share` (no-op on non-Android platforms).
+/// Creates a temporary, user-authorized export for the system share sheet.
 class BackupService {
   BackupService({
     Future<Map<String, dynamic>> Function()? exportData,
     Future<Directory> Function()? documentsDir,
     Future<void> Function(String path)? shareFile,
-  })  : _exportData = exportData ?? (() => api.backupExport()),
-        _documentsDir = documentsDir ?? getApplicationDocumentsDirectory,
-        _shareFile = shareFile ?? _nativeShareFile;
+  }) : _exportData = exportData ?? (() => api.backupExport()),
+       _documentsDir = documentsDir ?? getTemporaryDirectory,
+       _shareFile = shareFile ?? _nativeShareFile;
 
   final Future<Map<String, dynamic>> Function() _exportData;
   final Future<Directory> Function() _documentsDir;
@@ -46,47 +41,69 @@ class BackupService {
 
   static const MethodChannel _channel = MethodChannel('com.cuan.app/share');
 
-  /// Opens the Android share sheet for [path] via MainActivity.
   static Future<void> _nativeShareFile(String path) async {
-    if (!Platform.isAndroid) return;
+    if (!Platform.isAndroid && !Platform.isIOS)
+      throw UnsupportedError('shareFile');
     await _channel.invokeMethod<void>('shareFile', {'path': path});
+    // Keep the URI valid long enough for the receiving application to read it.
+    Timer(const Duration(minutes: 10), () => _remove(File(path)));
   }
 
-  /// Downloads the export, saves it as `cuan-backup-<timestamp>.json` under
-  /// `<documents>/backups/`, then opens the share sheet.
-  ///
-  /// A failing share sheet does NOT fail the backup — the file is already
-  /// saved, so the result is still returned.
-  Future<BackupResult> backup() async {
-    late final Map<String, dynamic> data;
+  static Future<void> _remove(File file) async {
     try {
-      data = await _exportData();
-    } catch (e) {
-      throw BackupException('Gagal mengunduh data: $e');
+      if (await file.exists()) await file.delete();
+    } on FileSystemException {
+      // Retry on next startup or logout.
     }
+  }
 
-    final dir = Directory('${(await _documentsDir()).path}/backups');
-    final stamp = DateTime.now()
-        .toIso8601String()
-        .replaceAll(':', '-')
-        .split('.')
-        .first;
-    final fileName = 'cuan-backup-$stamp.json';
-    final file = File('${dir.path}/$fileName');
+  static Future<void> cleanup() async {
     try {
-      await dir.create(recursive: true);
-      await file.writeAsString(
-        const JsonEncoder.withIndent('  ').convert(data),
-      );
-    } catch (e) {
-      throw BackupException('Gagal menyimpan file backup: $e');
-    }
-
-    // Best-effort: the backup file already exists even if the sheet fails.
-    try {
-      await _shareFile(file.path);
+      final dir = Directory('${(await getTemporaryDirectory()).path}/backups');
+      if (await dir.exists()) {
+        await for (final item in dir.list(followLinks: false)) {
+          if (item is File &&
+              item.uri.pathSegments.last.startsWith('cuan-backup-')) {
+            await _remove(item);
+          }
+        }
+      }
     } catch (_) {
-      // ignore — file is saved; UI still reports success.
+      // A cache failure must not prevent login or logout.
+    }
+  }
+
+  Future<BackupResult> backup() async {
+    late final File file;
+    late final String fileName;
+    final generation = api.sessionGeneration;
+    try {
+      final data = await _exportData();
+      if (generation != api.sessionGeneration) throw StateError('Expired');
+      final dir = Directory('${(await _documentsDir()).path}/backups');
+      final stamp = DateTime.now()
+          .toIso8601String()
+          .replaceAll(':', '-')
+          .split('.')
+          .first;
+      fileName = 'cuan-backup-$stamp.json';
+      await dir.create(recursive: true);
+      file = File('${dir.path}/$fileName');
+      await file.create(exclusive: true);
+      try {
+        await file.writeAsString(jsonEncode(data));
+        if (generation != api.sessionGeneration) throw StateError('Expired');
+        await _shareFile(file.path);
+      } catch (_) {
+        await _remove(file);
+        throw BackupException(
+          'Export failed. Check device storage and sharing apps.',
+        );
+      }
+    } on BackupException {
+      rethrow;
+    } catch (_) {
+      throw BackupException('Cannot prepare export. Try again.');
     }
     return BackupResult(fileName: fileName, filePath: file.path);
   }

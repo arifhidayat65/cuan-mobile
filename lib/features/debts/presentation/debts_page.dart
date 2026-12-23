@@ -1,4 +1,6 @@
-import 'package:flutter/material.dart';
+import '../../../core/utils/rupiah.dart';
+
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../core/theme/ledger_theme.dart';
@@ -29,14 +31,12 @@ class DebtsPage extends StatelessWidget {
           backgroundColor: LedgerTheme.bg,
           elevation: 0,
           title: Text(
-            'Hutang & Piutang',
+            'Debts & receivables',
             style: LedgerTheme.displaySerif(26),
           ),
         ),
         floatingActionButton: Builder(
-          builder: (ctx) => LedgerFab(
-            onPressed: () => _showCreateSheet(ctx),
-          ),
+          builder: (ctx) => LedgerFab(onPressed: () => _showCreateSheet(ctx)),
         ),
         body: BlocConsumer<DebtCubit, DebtState>(
           listenWhen: (prev, curr) =>
@@ -51,19 +51,18 @@ class DebtsPage extends StatelessWidget {
                   padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
                   child: SegmentedButton<String>(
                     segments: const [
+                      ButtonSegment(value: 'hutang', label: Text('I owe')),
                       ButtonSegment(
-                          value: 'hutang', label: Text('Hutang Saya')),
-                      ButtonSegment(
-                          value: 'piutang', label: Text('Piutang Saya')),
+                        value: 'piutang',
+                        label: Text('Owed to me'),
+                      ),
                     ],
                     selected: {state.filter},
                     onSelectionChanged: (s) =>
                         context.read<DebtCubit>().setFilter(s.first),
                   ),
                 ),
-                Expanded(
-                  child: _buildList(context, state),
-                ),
+                Expanded(child: _buildList(context, state)),
               ],
             );
           },
@@ -75,7 +74,7 @@ class DebtsPage extends StatelessWidget {
   Widget _buildList(BuildContext context, DebtState state) {
     if (state.status == DebtStatus.loading ||
         state.status == DebtStatus.initial) {
-      return const Center(
+      return Center(
         child: CircularProgressIndicator(color: LedgerTheme.accent),
       );
     }
@@ -89,9 +88,9 @@ class DebtsPage extends StatelessWidget {
       return EmptyState(
         icon: Icons.handshake_outlined,
         message: state.filter == 'hutang'
-            ? 'Tidak ada hutang.\nBagus, pertahankan!'
-            : 'Tidak ada piutang.',
-        actionLabel: 'Catat',
+            ? 'No outstanding debts.\nKeep it up!'
+            : 'No outstanding receivables.',
+        actionLabel: 'Record',
         onAction: () => _showCreateSheet(context),
       );
     }
@@ -121,10 +120,12 @@ class DebtsPage extends StatelessWidget {
                 Row(
                   children: [
                     GradientAvatar.solid(
-                      icon:
-                          isHutang ? Icons.arrow_upward : Icons.arrow_downward,
-                      iconColor:
-                          isHutang ? LedgerTheme.expense : LedgerTheme.income,
+                      icon: isHutang
+                          ? Icons.arrow_upward
+                          : Icons.arrow_downward,
+                      iconColor: isHutang
+                          ? LedgerTheme.expense
+                          : LedgerTheme.income,
                     ),
                     const SizedBox(width: 12),
                     Expanded(
@@ -152,15 +153,14 @@ class DebtsPage extends StatelessWidget {
                           idr(remaining),
                           style: LedgerTheme.bodyMedium.copyWith(
                             fontWeight: FontWeight.w700,
-                            fontFeatures: const [
-                              FontFeature.tabularFigures()
-                            ],
-                            color:
-                                settled ? LedgerTheme.muted : LedgerTheme.text,
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                            color: settled
+                                ? LedgerTheme.muted
+                                : LedgerTheme.text,
                           ),
                         ),
                         Text(
-                          settled ? 'Lunas' : 'Sisa',
+                          settled ? 'Paid' : 'Remaining',
                           style: LedgerTheme.caption.copyWith(
                             color: settled
                                 ? LedgerTheme.income
@@ -183,13 +183,16 @@ class DebtsPage extends StatelessWidget {
                           ),
                           onPressed: () =>
                               _showPay(context, d['id'] as String, isHutang),
-                          child: Text(isHutang ? 'Bayar' : 'Terima'),
+                          child: Text(isHutang ? 'Pay' : 'Receive'),
                         ),
                       ),
                       const SizedBox(width: 8),
                       IconButton(
-                        icon: Icon(Icons.delete_outline,
-                            color: LedgerTheme.muted, size: 20),
+                        icon: Icon(
+                          Icons.delete_outline,
+                          color: LedgerTheme.muted,
+                          size: 20,
+                        ),
                         onPressed: () =>
                             context.read<DebtCubit>().remove(d['id'] as String),
                       ),
@@ -285,12 +288,12 @@ class _CreateDebtSheetState extends State<_CreateDebtSheet> {
                 ),
               ),
               const SizedBox(height: 16),
-              Text('Catat Baru', style: LedgerTheme.displaySerif(22)),
+              Text('New entry', style: LedgerTheme.displaySerif(22)),
               const SizedBox(height: 16),
               SegmentedButton<String>(
                 segments: const [
-                  ButtonSegment(value: 'hutang', label: Text('Hutang')),
-                  ButtonSegment(value: 'piutang', label: Text('Piutang')),
+                  ButtonSegment(value: 'hutang', label: Text('Debts')),
+                  ButtonSegment(value: 'piutang', label: Text('Receivables')),
                 ],
                 selected: {type},
                 onSelectionChanged: (s) =>
@@ -300,7 +303,7 @@ class _CreateDebtSheetState extends State<_CreateDebtSheet> {
               TextField(
                 controller: _nameCtrl,
                 decoration: const InputDecoration(
-                  labelText: 'Nama orang',
+                  labelText: 'Person’s name',
                   border: OutlineInputBorder(),
                 ),
               ),
@@ -309,7 +312,7 @@ class _CreateDebtSheetState extends State<_CreateDebtSheet> {
                 controller: _amountCtrl,
                 keyboardType: TextInputType.number,
                 decoration: const InputDecoration(
-                  labelText: 'Nominal (Rp)',
+                  labelText: 'Amount (IDR)',
                   border: OutlineInputBorder(),
                 ),
               ),
@@ -317,7 +320,7 @@ class _CreateDebtSheetState extends State<_CreateDebtSheet> {
               TextField(
                 controller: _descCtrl,
                 decoration: const InputDecoration(
-                  labelText: 'Keterangan (opsional)',
+                  labelText: 'Description (optional)',
                   border: OutlineInputBorder(),
                 ),
               ),
@@ -335,25 +338,38 @@ class _CreateDebtSheetState extends State<_CreateDebtSheet> {
                         _amountCtrl.text.trim().isEmpty) {
                       return;
                     }
+                    final nominal = parseRupiah(_amountCtrl.text);
+                    if (nominal == null) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text(
+                            'Enter a whole rupiah amount, such as 25000.',
+                          ),
+                        ),
+                      );
+                      return;
+                    }
                     final ok = await context.read<DebtCubit>().create(
-                          type: type,
-                          personName: _nameCtrl.text.trim(),
-                          amount: _amountCtrl.text.trim(),
-                          description: _descCtrl.text.trim().isEmpty
-                              ? null
-                              : _descCtrl.text.trim(),
-                        );
+                      type: type,
+                      personName: _nameCtrl.text.trim(),
+                      amount: nominal.toString(),
+                      description: _descCtrl.text.trim().isEmpty
+                          ? null
+                          : _descCtrl.text.trim(),
+                    );
                     if (context.mounted) {
                       Navigator.pop(context);
                       ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(content: Text(ok ? 'Tersimpan' : 'Gagal')),
+                        SnackBar(content: Text(ok ? 'Saved' : 'Failed')),
                       );
                     }
                   },
-                  child: Text('Simpan',
-                      // Inherits foregroundColor (onAccent) from the button
-                      // style — explicit text color would break contrast.
-                      style: TextStyle(fontWeight: FontWeight.w700)),
+                  child: Text(
+                    'Save',
+                    // Inherits foregroundColor (onAccent) from the button
+                    // style — explicit text color would break contrast.
+                    style: TextStyle(fontWeight: FontWeight.w700),
+                  ),
                 ),
               ),
             ],
@@ -396,21 +412,21 @@ class _PayDialogState extends State<_PayDialog> {
     return AlertDialog(
       backgroundColor: LedgerTheme.surface,
       title: Text(
-        widget.isHutang ? 'Bayar hutang' : 'Terima piutang',
+        widget.isHutang ? 'Pay debt' : 'Record repayment',
         style: LedgerTheme.displaySerif(22),
       ),
       content: TextField(
         controller: _ctrl,
         keyboardType: TextInputType.number,
         decoration: const InputDecoration(
-          labelText: 'Nominal (Rp)',
+          labelText: 'Amount (IDR)',
           border: OutlineInputBorder(),
         ),
       ),
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context),
-          child: Text('Batal'),
+          child: Text('Cancel'),
         ),
         FilledButton(
           style: FilledButton.styleFrom(
@@ -418,8 +434,16 @@ class _PayDialogState extends State<_PayDialog> {
             foregroundColor: LedgerTheme.onAccent,
           ),
           onPressed: () async {
-            if (_ctrl.text.trim().isEmpty) return;
-            await context.read<DebtCubit>().pay(widget.id, _ctrl.text.trim());
+            final nominal = parseRupiah(_ctrl.text);
+            if (nominal == null) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(
+                  content: Text('Enter a whole rupiah amount, such as 25000.'),
+                ),
+              );
+              return;
+            }
+            await context.read<DebtCubit>().pay(widget.id, nominal.toString());
             if (context.mounted) Navigator.pop(context);
           },
           child: const Text('OK'),

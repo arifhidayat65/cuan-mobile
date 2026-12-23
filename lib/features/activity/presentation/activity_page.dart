@@ -1,4 +1,6 @@
-import 'package:flutter/material.dart';
+import 'entry_tools.dart';
+
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../core/theme/ledger_theme.dart';
@@ -11,6 +13,8 @@ import '../bloc/activity_cubit.dart';
 import '../bloc/activity_state.dart';
 import '../../recurring/presentation/recurring_page.dart';
 import 'add_transaction_sheet.dart';
+import 'report_page.dart';
+import '../../home/bloc/home_cubit.dart';
 
 /// Activity — transaction ledger with filter chips. Flush list, no cards.
 class ActivityPage extends StatefulWidget {
@@ -29,7 +33,10 @@ class _ActivityPageState extends State<ActivityPage> {
 
   Future<void> _openAddSheet() async {
     final saved = await AddTransactionSheet.show(context);
-    if (saved && mounted) context.read<ActivityCubit>().load();
+    if (saved && mounted) {
+      context.read<ActivityCubit>().load();
+      context.read<HomeCubit>().load();
+    }
   }
 
   @override
@@ -41,11 +48,37 @@ class _ActivityPageState extends State<ActivityPage> {
         title: const Text('Activity'),
         actions: [
           IconButton(
-            tooltip: 'Transaksi berulang',
-            icon: Icon(Icons.repeat),
-            onPressed: () => Navigator.of(context).push(
-              MaterialPageRoute(builder: (_) => RecurringPage()),
+            tooltip: 'Offline drafts',
+            icon: const Icon(Icons.cloud_off),
+            onPressed: () => Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => const DraftsPage()),
             ),
+          ),
+          IconButton(
+            tooltip: 'Reports, calendar, and filters',
+            icon: const Icon(Icons.calendar_month_outlined),
+            onPressed: () {
+              final home = context.read<HomeCubit>().state;
+              final rows = context.read<ActivityCubit>().state.transactions;
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => ReportPage(
+                    rows: rows,
+                    accounts: home.accounts,
+                    balance: home.accounts.isEmpty ? null : home.total,
+                  ),
+                ),
+              );
+            },
+          ),
+          IconButton(
+            tooltip: 'Recurring transactions',
+            icon: Icon(Icons.repeat),
+            onPressed: () =>
+                Navigator.of(context)
+                    .push(MaterialPageRoute(builder: (_) => RecurringPage())),
           ),
         ],
       ),
@@ -53,7 +86,7 @@ class _ActivityPageState extends State<ActivityPage> {
         onPressed: _openAddSheet,
         backgroundColor: LedgerTheme.accent,
         foregroundColor: LedgerTheme.onAccent,
-        tooltip: 'Tambah transaksi',
+        tooltip: 'Add transaction',
         child: const Icon(Icons.add),
       ),
       body: SafeArea(
@@ -66,7 +99,7 @@ class _ActivityPageState extends State<ActivityPage> {
                 child: TextField(
                   style: LedgerTheme.bodyMedium,
                   decoration: InputDecoration(
-                    hintText: 'Cari transaksi…',
+                    hintText: 'Search transactions…',
                     prefixIcon: Icon(Icons.search, color: LedgerTheme.muted),
                     contentPadding: EdgeInsets.symmetric(vertical: 12),
                   ),
@@ -86,14 +119,38 @@ class _ActivityPageState extends State<ActivityPage> {
                       scrollDirection: Axis.horizontal,
                       padding: const EdgeInsets.symmetric(horizontal: 16),
                       children: [
-                        _chip(context, state, 'all', 'Semua'),
-                        _chip(context, state, 'expense', 'Keluar'),
-                        _chip(context, state, 'income', 'Masuk'),
+                        _chip(context, state, 'all', 'All'),
+                        _chip(context, state, 'expense', 'Expenses'),
+                        _chip(context, state, 'income', 'Income'),
                       ],
                     ),
                   );
                 },
               ),
+            ),
+            BlocBuilder<ActivityCubit, ActivityState>(
+              builder: (_, state) => state.status == ActivityStatus.loaded
+                  ? Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              state.errorMessage.isEmpty
+                                  ? 'Searching ${state.transactions.length} loaded transactions.'
+                                  : state.errorMessage,
+                              style: LedgerTheme.caption,
+                            ),
+                          ),
+                          if (state.canLoadMore)
+                            TextButton(
+                              onPressed: context.read<ActivityCubit>().loadMore,
+                              child: const Text('Load more'),
+                            ),
+                        ],
+                      ),
+                    )
+                  : const SizedBox.shrink(),
             ),
             const SizedBox(height: 4),
             Expanded(
@@ -106,9 +163,10 @@ class _ActivityPageState extends State<ActivityPage> {
                 builder: (context, state) {
                   if (state.status == ActivityStatus.loading ||
                       state.status == ActivityStatus.initial) {
-                    return const Center(
-                      child:
-                          CircularProgressIndicator(color: LedgerTheme.accent),
+                    return Center(
+                      child: CircularProgressIndicator(
+                        color: LedgerTheme.accent,
+                      ),
                     );
                   }
                   if (state.status == ActivityStatus.error) {
@@ -129,7 +187,8 @@ class _ActivityPageState extends State<ActivityPage> {
                             child: Center(
                               child: Padding(
                                 padding: const EdgeInsets.symmetric(
-                                    horizontal: 40),
+                                  horizontal: 40,
+                                ),
                                 child: Column(
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
@@ -140,7 +199,8 @@ class _ActivityPageState extends State<ActivityPage> {
                                         color: LedgerTheme.surface2,
                                         shape: BoxShape.circle,
                                         border: Border.all(
-                                            color: LedgerTheme.border),
+                                          color: LedgerTheme.border,
+                                        ),
                                       ),
                                       child: Icon(
                                         Icons.receipt_long_outlined,
@@ -150,13 +210,17 @@ class _ActivityPageState extends State<ActivityPage> {
                                     ),
                                     const SizedBox(height: 16),
                                     Text(
-                                      'Belum ada transaksi',
+                                      state.transactions.isEmpty
+                                          ? 'No transactions yet'
+                                          : 'No results',
                                       style: LedgerTheme.headlineMedium
                                           .copyWith(fontSize: 16),
                                     ),
                                     const SizedBox(height: 8),
                                     Text(
-                                      'Catat pengeluaran lewat chat AI, dan semuanya akan tercatat di sini.',
+                                      state.transactions.isEmpty
+                                          ? 'Record a transaction in chat or use the add button.'
+                                          : 'Try a different search or filter.',
                                       style: LedgerTheme.caption,
                                       textAlign: TextAlign.center,
                                     ),
@@ -168,12 +232,12 @@ class _ActivityPageState extends State<ActivityPage> {
                         : ListView.separated(
                             padding: EdgeInsets.fromLTRB(20, 8, 20, 24),
                             itemCount: visible.length,
-                            separatorBuilder: (_, __) => Divider(
-                              color: LedgerTheme.border,
-                              height: 1,
+                            separatorBuilder: (_, __) =>
+                                Divider(color: LedgerTheme.border, height: 1),
+                            itemBuilder: (ctx, i) => InkWell(
+                              onTap: () => showEntry(context, visible[i]),
+                              child: TransactionTile(tx: visible[i]),
                             ),
-                            itemBuilder: (ctx, i) =>
-                                TransactionTile(tx: visible[i]),
                           ),
                   );
                 },

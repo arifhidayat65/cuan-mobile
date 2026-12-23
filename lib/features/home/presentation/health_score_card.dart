@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../core/theme/ledger_theme.dart';
@@ -18,7 +18,7 @@ class HealthScoreCard extends StatelessWidget {
       case 'C':
         return LedgerTheme.amber;
       default:
-        return LedgerTheme.rose;
+        return LedgerTheme.expense;
     }
   }
 
@@ -36,7 +36,7 @@ class HealthScoreCard extends StatelessWidget {
                 borderRadius: BorderRadius.circular(20),
                 border: Border.all(color: LedgerTheme.border),
               ),
-              child: const Center(
+              child: Center(
                 child: SizedBox(
                   width: 24,
                   height: 24,
@@ -81,24 +81,20 @@ class HealthScoreCard extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'Skor Keuangan',
+                          'Financial score',
                           style: LedgerTheme.bodyMedium.copyWith(
                             fontWeight: FontWeight.w700,
                           ),
                         ),
                         const SizedBox(height: 4),
-                        Text(
-                          error,
-                          style: LedgerTheme.caption,
-                        ),
+                        Text(error, style: LedgerTheme.caption),
                       ],
                     ),
                   ),
                   TextButton(
-                    onPressed: () =>
-                        context.read<HealthScoreCubit>().load(),
+                    onPressed: () => context.read<HealthScoreCubit>().load(),
                     child: Text(
-                      'Coba lagi',
+                      'Try again',
                       style: TextStyle(
                         color: LedgerTheme.accent,
                         fontSize: 13,
@@ -155,7 +151,7 @@ class HealthScoreCard extends StatelessWidget {
                             Row(
                               children: [
                                 Text(
-                                  'Skor Keuangan',
+                                  'Financial score',
                                   style: TextStyle(
                                     color: LedgerTheme.text,
                                     fontWeight: FontWeight.w700,
@@ -185,7 +181,7 @@ class HealthScoreCard extends StatelessWidget {
                             ),
                             const SizedBox(height: 4),
                             Text(
-                              'Bulan ini',
+                              'This month',
                               style: TextStyle(
                                 color: LedgerTheme.muted,
                                 fontSize: 12,
@@ -198,13 +194,15 @@ class HealthScoreCard extends StatelessWidget {
                   ),
                   if (tips.isNotEmpty) ...[
                     const SizedBox(height: 14),
-                    ...tips.take(2).map(
+                    ...tips
+                        .take(2)
+                        .map(
                           (t) => Padding(
                             padding: const EdgeInsets.only(bottom: 8),
                             child: Row(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                const Icon(
+                                Icon(
                                   Icons.lightbulb_outline,
                                   size: 14,
                                   color: LedgerTheme.amber,

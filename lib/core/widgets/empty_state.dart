@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../theme/ledger_theme.dart';
 
@@ -47,9 +47,7 @@ class EmptyState extends StatelessWidget {
             Text(
               message,
               textAlign: TextAlign.center,
-              style: LedgerTheme.bodyMedium.copyWith(
-                color: LedgerTheme.muted,
-              ),
+              style: LedgerTheme.bodyMedium.copyWith(color: LedgerTheme.muted),
             ),
             if (actionLabel != null && onAction != null) ...[
               const SizedBox(height: 16),

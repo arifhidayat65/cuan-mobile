@@ -5,7 +5,7 @@ class SettingsRepository {
   Future<Map<String, String>?> profile() async {
     try {
       final res = await api.dio.get('/auth/api/get-session');
-      final user = res.data?['data']?['user'];
+      final user = res.data?['data']?['user'] ?? res.data?['user'];
       if (user == null) return null;
       return {
         'name': user['name']?.toString() ?? '',
@@ -19,10 +19,7 @@ class SettingsRepository {
   /// Returns true on success, false on failure.
   Future<bool> changePassword(String current, String next) async {
     try {
-      await api.changePassword(
-        currentPassword: current,
-        newPassword: next,
-      );
+      await api.changePassword(currentPassword: current, newPassword: next);
       return true;
     } catch (_) {
       return false;

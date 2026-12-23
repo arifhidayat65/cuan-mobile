@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../core/theme/ledger_theme.dart';
@@ -17,13 +17,13 @@ class AuthGate extends StatelessWidget {
       builder: (context, state) {
         return switch (state) {
           AuthAuthenticated() => Shell(),
-          AuthFormState() => LoginPage(),
+          AuthFormState() || AuthSecondFactor() => LoginPage(),
           _ => Scaffold(
-              backgroundColor: LedgerTheme.bg,
-              body: Center(
-                child: CircularProgressIndicator(color: LedgerTheme.accent),
-              ),
+            backgroundColor: LedgerTheme.bg,
+            body: Center(
+              child: CircularProgressIndicator(color: LedgerTheme.accent),
             ),
+          ),
         };
       },
     );

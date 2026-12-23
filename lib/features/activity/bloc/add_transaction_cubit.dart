@@ -1,3 +1,5 @@
+import '../../../core/utils/rupiah.dart';
+
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../data/activity_repository.dart';
@@ -5,14 +7,17 @@ import 'add_transaction_state.dart';
 
 /// Income-like category names — matched by name since the backend has no
 /// category `type` field (same regex as the web budget dialog).
-final _incomeLike =
-    RegExp(r'gaji|salary|bonus|pendapatan|income|pemasukan|investasi|hadiah',
-        caseSensitive: false);
+final _incomeLike = RegExp(
+  r'gaji|salary|bonus|pendapatan|income|pemasukan|investasi|hadiah',
+  caseSensitive: false,
+);
 
 /// Filter categories by transaction type: expense shows non-income
 /// categories, income shows only income-like ones.
 List<Map<String, dynamic>> categoriesForType(
-    List<Map<String, dynamic>> categories, String type) {
+  List<Map<String, dynamic>> categories,
+  String type,
+) {
   return categories.where((c) {
     final name = '${c['name'] ?? c['label'] ?? ''}';
     final isIncomeLike = _incomeLike.hasMatch(name);
@@ -27,27 +32,36 @@ class AddTransactionCubit extends Cubit<AddTransactionState> {
   final ActivityRepository _repo;
 
   Future<void> load() async {
+    if (isClosed) return;
     emit(state.copyWith(status: AddTransactionStatus.loading));
     try {
       final cats = await _repo.categories();
+      if (isClosed) return;
       final accs = await _repo.accounts();
-      emit(state.copyWith(
-        status: AddTransactionStatus.ready,
-        categories: cats,
-        accounts: accs,
-        errorMessage: null,
-      ));
+      if (!isClosed)
+        emit(
+          state.copyWith(
+            status: AddTransactionStatus.ready,
+            categories: cats,
+            accounts: accs,
+            errorMessage: null,
+          ),
+        );
     } catch (_) {
-      emit(state.copyWith(
-        status: AddTransactionStatus.failure,
-        errorMessage: 'Gagal memuat data. Periksa koneksi lalu coba lagi.',
-      ));
+      if (!isClosed)
+        emit(
+          state.copyWith(
+            status: AddTransactionStatus.failure,
+            errorMessage:
+                'Could not load data. Check your connection and try again.',
+          ),
+        );
     }
   }
 
   void setType(String type) {
     if (type != 'expense' && type != 'income') return;
-    emit(state.copyWith(type: type));
+    if (!isClosed) emit(state.copyWith(type: type));
   }
 
   void clearError() => emit(state.copyWith(errorMessage: null));
@@ -60,32 +74,41 @@ class AddTransactionCubit extends Cubit<AddTransactionState> {
     required String? description,
     required String date,
   }) async {
-    final amount = double.tryParse(
-      amountText.trim().replaceAll('.', '').replaceAll(',', '.'),
-    );
-    if (amount == null || amount <= 0) {
-      emit(state.copyWith(
-        status: AddTransactionStatus.failure,
-        errorMessage: 'Nominal harus lebih dari 0.',
-      ));
+    final amount = parseRupiah(amountText)?.toDouble();
+    if (amount == null) {
+      if (!isClosed)
+        emit(
+          state.copyWith(
+            status: AddTransactionStatus.failure,
+            errorMessage: 'Enter an amount greater than zero.',
+          ),
+        );
       return false;
     }
     if (categoryId == null) {
-      emit(state.copyWith(
-        status: AddTransactionStatus.failure,
-        errorMessage: 'Pilih kategori dulu.',
-      ));
+      if (!isClosed)
+        emit(
+          state.copyWith(
+            status: AddTransactionStatus.failure,
+            errorMessage: 'Select a category first.',
+          ),
+        );
       return false;
     }
     if (accountId == null || accountId.isEmpty) {
-      emit(state.copyWith(
-        status: AddTransactionStatus.failure,
-        errorMessage: 'Pilih akun dulu.',
-      ));
+      if (!isClosed)
+        emit(
+          state.copyWith(
+            status: AddTransactionStatus.failure,
+            errorMessage: 'Select an account first.',
+          ),
+        );
       return false;
     }
-    emit(state.copyWith(
-        status: AddTransactionStatus.saving, errorMessage: null));
+    if (!isClosed)
+      emit(
+        state.copyWith(status: AddTransactionStatus.saving, errorMessage: null),
+      );
     try {
       await _repo.createTransaction(
         type: state.type,
@@ -95,13 +118,17 @@ class AddTransactionCubit extends Cubit<AddTransactionState> {
         description: description?.trim().isEmpty == true ? null : description,
         date: date,
       );
-      emit(state.copyWith(status: AddTransactionStatus.success));
+      if (!isClosed) emit(state.copyWith(status: AddTransactionStatus.success));
       return true;
     } catch (_) {
-      emit(state.copyWith(
-        status: AddTransactionStatus.failure,
-        errorMessage: 'Gagal menyimpan. Periksa koneksi lalu coba lagi.',
-      ));
+      if (!isClosed)
+        emit(
+          state.copyWith(
+            status: AddTransactionStatus.failure,
+            errorMessage:
+                'Could not save. Check your connection and try again.',
+          ),
+        );
       return false;
     }
   }

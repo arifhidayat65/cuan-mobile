@@ -1,128 +1,154 @@
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../core/theme/ledger_theme.dart';
-import '../../../core/widgets/fade_in.dart';
 import '../../../core/widgets/gradient_avatar.dart';
 import '../bloc/app_lock_cubit.dart';
 
-/// App lock screen — shown on startup when biometric lock is enabled.
 class AppLockScreen extends StatelessWidget {
+  const AppLockScreen({
+    super.key,
+    required this.onUnlocked,
+    this.biometricEnabled = true,
+    this.pinEnabled = false,
+  });
+
   final VoidCallback onUnlocked;
-  const AppLockScreen({super.key, required this.onUnlocked});
+  final bool biometricEnabled;
+  final bool pinEnabled;
 
   @override
   Widget build(BuildContext context) {
     return BlocProvider(
       create: (_) => AppLockCubit(),
-      child: _AutoUnlockBody(onUnlocked: onUnlocked),
+      child: _LockBody(
+        onUnlocked: onUnlocked,
+        biometricEnabled: biometricEnabled,
+        pinEnabled: pinEnabled,
+      ),
     );
   }
 }
 
-/// Body that auto-attempts biometric unlock exactly once, right after
-/// the first frame. A [StatefulWidget] (not a Builder callback) so a
-/// rebuild never registers a second prompt.
-class _AutoUnlockBody extends StatefulWidget {
+class _LockBody extends StatefulWidget {
+  const _LockBody({
+    required this.onUnlocked,
+    required this.biometricEnabled,
+    required this.pinEnabled,
+  });
+
   final VoidCallback onUnlocked;
-  const _AutoUnlockBody({required this.onUnlocked});
+  final bool biometricEnabled;
+  final bool pinEnabled;
 
   @override
-  State<_AutoUnlockBody> createState() => _AutoUnlockBodyState();
+  State<_LockBody> createState() => _LockBodyState();
 }
 
-class _AutoUnlockBodyState extends State<_AutoUnlockBody> {
+class _LockBodyState extends State<_LockBody> {
+  final _pinController = TextEditingController();
+
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _attempt());
+    if (widget.biometricEnabled) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _unlockBiometric());
+    }
   }
 
-  Future<void> _attempt() async {
+  @override
+  void dispose() {
+    _pinController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _unlockBiometric() async {
     if (!mounted) return;
-    final ok = await context.read<AppLockCubit>().tryUnlock();
+    final ok = await context.read<AppLockCubit>().tryBiometric();
     if (ok && mounted) widget.onUnlocked();
   }
+
+  Future<void> _unlockPin() async {
+    final cubit = context.read<AppLockCubit>();
+    if (cubit.state.busy) return;
+    final pin = _pinController.text;
+    _pinController.clear();
+    final ok = await cubit.tryPin(pin);
+    if (ok && mounted) widget.onUnlocked();
+  }
+
   @override
   Widget build(BuildContext context) {
     return BlocBuilder<AppLockCubit, AppLockState>(
       builder: (context, state) => Scaffold(
-              backgroundColor: LedgerTheme.bg,
-              body: SafeArea(
-                child: Center(
-                  child: Padding(
-                    padding: const EdgeInsets.all(32),
-                    child: FadeIn(
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          GradientAvatar(
-                            icon: Icons.fingerprint,
-                            gradient: LedgerTheme.accentGradient,
-                            size: 88,
-                            iconSize: 44,
-                            radius: 44,
-                          ),
-                          const SizedBox(height: 24),
-                          Text(
-                            'Cuan terkunci',
-                            style: LedgerTheme.headlineMedium.copyWith(
-                              fontSize: 22,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                          const SizedBox(height: 8),
-                          Text(
-                            'Verifikasi biometrik untuk membuka',
-                            style: LedgerTheme.bodyMedium
-                                .copyWith(color: LedgerTheme.muted),
-                          ),
-                          if (state.failed) ...[
-                            const SizedBox(height: 16),
-                            Text(
-                              'Verifikasi gagal. Coba lagi.',
-                              style: TextStyle(
-                                  color: LedgerTheme.rose, fontSize: 13),
-                            ),
-                          ],
-                          const SizedBox(height: 32),
-                          FilledButton.icon(
-                            onPressed: () async {
-                              final ok = await context
-                                  .read<AppLockCubit>()
-                                  .tryUnlock();
-                              if (ok && context.mounted) {
-                                widget.onUnlocked();
-                              }
-                            },
-                            icon: const Icon(Icons.fingerprint),
-                            label: const Text('Buka dengan biometrik'),
-                            style: FilledButton.styleFrom(
-                              backgroundColor: LedgerTheme.accent,
-                              foregroundColor: LedgerTheme.onAccent,
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 24,
-                                vertical: 14,
-                              ),
-                            ),
-                          ),
-                          const SizedBox(height: 12),
-                          TextButton(
-                            onPressed: () => SystemNavigator.pop(),
-                            child: Text(
-                              'Tutup aplikasi',
-                              style: LedgerTheme.bodyMedium
-                                  .copyWith(color: LedgerTheme.muted),
-                            ),
-                          ),
-                        ],
-                      ),
+        backgroundColor: LedgerTheme.bg,
+        body: SafeArea(
+          child: Center(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(32),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 380),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    GradientAvatar(
+                      icon: Icons.lock_outline,
+                      color: LedgerTheme.accent,
+                      size: 88,
+                      iconSize: 44,
+                      radius: 44,
                     ),
-                  ),
+                    const SizedBox(height: 24),
+                    Text('Cuan is locked', style: LedgerTheme.headlineMedium),
+                    const SizedBox(height: 8),
+                    if (widget.pinEnabled) ...[
+                      TextField(
+                        controller: _pinController,
+                        enabled: !state.busy,
+                        obscureText: true,
+                        enableSuggestions: false,
+                        autocorrect: false,
+                        keyboardType: TextInputType.number,
+                        textInputAction: TextInputAction.done,
+                        inputFormatters: [
+                          FilteringTextInputFormatter.digitsOnly,
+                          LengthLimitingTextInputFormatter(6),
+                        ],
+                        decoration: const InputDecoration(labelText: 'App PIN'),
+                        onSubmitted: (_) => _unlockPin(),
+                      ),
+                      const SizedBox(height: 16),
+                      FilledButton(
+                        onPressed: state.busy ? null : _unlockPin,
+                        child: const Text('Unlock with PIN'),
+                      ),
+                    ],
+                    if (widget.biometricEnabled)
+                      TextButton.icon(
+                        onPressed: state.busy ? null : _unlockBiometric,
+                        icon: const Icon(Icons.fingerprint),
+                        label: const Text('Unlock with biometrics'),
+                      ),
+                    if (state.error case final error?) ...[
+                      const SizedBox(height: 12),
+                      Text(
+                        error,
+                        textAlign: TextAlign.center,
+                        style: TextStyle(color: LedgerTheme.expense),
+                      ),
+                    ],
+                    TextButton(
+                      onPressed: () => SystemNavigator.pop(),
+                      child: const Text('Close app'),
+                    ),
+                  ],
                 ),
               ),
             ),
+          ),
+        ),
+      ),
     );
   }
 }

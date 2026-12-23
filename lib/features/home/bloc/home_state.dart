@@ -25,7 +25,9 @@ final class HomeState extends Equatable {
   final bool sessionExpired;
 
   double get total => accounts.fold(
-      0.0, (s, a) => s + ((a['balance'] as num?)?.toDouble() ?? 0));
+    0.0,
+    (s, a) => s + ((a['balance'] as num?)?.toDouble() ?? 0),
+  );
 
   HomeState copyWith({
     HomeStatus? status,
@@ -47,11 +49,11 @@ final class HomeState extends Equatable {
 
   @override
   List<Object?> get props => [
-        status,
-        accounts,
-        transactions,
-        monthlyStats,
-        errorMessage,
-        sessionExpired,
-      ];
+    status,
+    accounts,
+    transactions,
+    monthlyStats,
+    errorMessage,
+    sessionExpired,
+  ];
 }

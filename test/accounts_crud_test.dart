@@ -46,15 +46,14 @@ class _ThrowingAccountsRepo extends AccountsRepository {
     required String name,
     required String type,
     double? initialBalance,
-  }) =>
-      throw DioException(
-        requestOptions: RequestOptions(path: '/api/financial-accounts'),
-      );
+  }) => throw DioException(
+    requestOptions: RequestOptions(path: '/api/financial-accounts'),
+  );
 
   @override
   Future<void> deleteAccount(String id) => throw DioException(
-        requestOptions: RequestOptions(path: '/api/financial-accounts/$id'),
-      );
+    requestOptions: RequestOptions(path: '/api/financial-accounts/$id'),
+  );
 }
 
 /// Repository that fails deletes with the backend's "has transactions" error.
@@ -67,32 +66,31 @@ class _ProtectedAccountsRepo extends AccountsRepository {
     required String name,
     required String type,
     double? initialBalance,
-  }) =>
-      throw UnimplementedError();
+  }) => throw UnimplementedError();
 
   @override
   Future<void> deleteAccount(String id) => throw DioException(
-        requestOptions: RequestOptions(path: '/api/financial-accounts/$id'),
-        type: DioExceptionType.badResponse,
-        response: Response(
-          requestOptions: RequestOptions(path: '/api/financial-accounts/$id'),
-          statusCode: 400,
-          data: {
-            'error':
-                'Cannot delete an account with transactions. Reassign them first.'
-          },
-        ),
-      );
+    requestOptions: RequestOptions(path: '/api/financial-accounts/$id'),
+    type: DioExceptionType.badResponse,
+    response: Response(
+      requestOptions: RequestOptions(path: '/api/financial-accounts/$id'),
+      statusCode: 400,
+      data: {
+        'error':
+            'Cannot delete an account with transactions. Reassign them first.',
+      },
+    ),
+  );
 }
 
 void main() {
   Map<String, dynamic> acc(String id, String name) => {
-        'id': id,
-        'name': name,
-        'type': 'e-wallet',
-        'balance': 100.0,
-        'isDefault': false,
-      };
+    'id': id,
+    'name': name,
+    'type': 'e-wallet',
+    'balance': 100.0,
+    'isDefault': false,
+  };
 
   test('createAccount adds to the list and reloads', () async {
     final cubit = AccountsCubit(_FakeAccountsRepo([acc('a1', 'DANA')]));
@@ -122,8 +120,9 @@ void main() {
   });
 
   test('deleteAccount removes from the list and reloads', () async {
-    final cubit =
-        AccountsCubit(_FakeAccountsRepo([acc('a1', 'DANA'), acc('a2', 'OVO')]));
+    final cubit = AccountsCubit(
+      _FakeAccountsRepo([acc('a1', 'DANA'), acc('a2', 'OVO')]),
+    );
     await cubit.load();
     expect(cubit.state.accounts, hasLength(2));
 
@@ -150,7 +149,7 @@ void main() {
     expect(cubit.state.status, AccountsStatus.error);
     expect(
       cubit.state.errorMessage,
-      'Akun tidak bisa dihapus karena masih ada transaksi.',
+      'Move transactions to another account before deleting this one.',
     );
     await cubit.close();
   });

@@ -26,6 +26,16 @@ final class AuthAuthenticated extends AuthState {
   const AuthAuthenticated();
 }
 
+final class AuthSecondFactor extends AuthState {
+  const AuthSecondFactor({this.submitting = false, this.errorMessage});
+
+  final bool submitting;
+  final String? errorMessage;
+
+  @override
+  List<Object?> get props => [submitting, errorMessage];
+}
+
 /// Login/register form is visible.
 final class AuthFormState extends AuthState {
   const AuthFormState({

@@ -1,4 +1,5 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
+
 import '../utils/format.dart';
 import '../theme/ledger_theme.dart';
 
@@ -26,13 +27,20 @@ class _AnimatedBalanceState extends State<AnimatedBalance>
       vsync: this,
       duration: const Duration(milliseconds: 900),
     );
-    _anim = Tween<double>(begin: 0, end: widget.value).animate(
-      CurvedAnimation(parent: _ctrl, curve: Curves.easeOutCubic),
-    );
-    // Respect reduced motion.
-    if (MediaQuery.of(context).disableAnimations) {
+    _anim = Tween<double>(
+      begin: 0,
+      end: widget.value,
+    ).animate(CurvedAnimation(parent: _ctrl, curve: Curves.easeOutCubic));
+  }
+
+  bool _reduceMotion = false;
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _reduceMotion = MediaQuery.disableAnimationsOf(context);
+    if (_reduceMotion) {
       _ctrl.value = 1;
-    } else {
+    } else if (_ctrl.isDismissed) {
       _ctrl.forward();
     }
   }
@@ -42,12 +50,15 @@ class _AnimatedBalanceState extends State<AnimatedBalance>
     super.didUpdateWidget(old);
     if (old.value != widget.value) {
       _from = _anim.value;
-      _anim = Tween<double>(begin: _from, end: widget.value).animate(
-        CurvedAnimation(parent: _ctrl, curve: Curves.easeOutCubic),
-      );
-      _ctrl
-        ..reset()
-        ..forward();
+      _anim = Tween<double>(
+        begin: _from,
+        end: widget.value,
+      ).animate(CurvedAnimation(parent: _ctrl, curve: Curves.easeOutCubic));
+      if (_reduceMotion) {
+        _ctrl.value = 1;
+      } else {
+        _ctrl.forward(from: 0);
+      }
     }
   }
 
@@ -65,8 +76,9 @@ class _AnimatedBalanceState extends State<AnimatedBalance>
         idr(_anim.value),
         // Hero number uses the displayLarge token; the hero card background
         // is always dark, so keep the text light in both theme modes.
-        style: LedgerTheme.displayLarge
-            .copyWith(color: widget.color ?? LedgerTheme.text),
+        style: LedgerTheme.displayLarge.copyWith(
+          color: widget.color ?? LedgerTheme.text,
+        ),
       ),
     );
   }

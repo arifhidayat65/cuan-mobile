@@ -10,24 +10,27 @@ class DebtCubit extends Cubit<DebtState> {
   final DebtRepository _repo;
 
   Future<void> load() async {
+    if (isClosed) return;
     emit(state.copyWith(status: DebtStatus.loading));
     try {
       final items = await _repo.list(type: state.filter);
-      emit(state.copyWith(status: DebtStatus.loaded, items: items));
+      if (!isClosed)
+        emit(state.copyWith(status: DebtStatus.loaded, items: items));
     } catch (e) {
       final err = classifyLoadError(e);
-      emit(
-        state.copyWith(
-          status: DebtStatus.error,
-          errorMessage: err.message,
-          sessionExpired: err.sessionExpired,
-        ),
-      );
+      if (!isClosed)
+        emit(
+          state.copyWith(
+            status: DebtStatus.error,
+            errorMessage: err.message,
+            sessionExpired: err.sessionExpired,
+          ),
+        );
     }
   }
 
   void setFilter(String filter) {
-    emit(state.copyWith(filter: filter));
+    if (!isClosed) emit(state.copyWith(filter: filter));
     load();
   }
 
@@ -39,10 +42,11 @@ class DebtCubit extends Cubit<DebtState> {
   }) async {
     try {
       await _repo.create(
-          type: type,
-          personName: personName,
-          amount: amount,
-          description: description);
+        type: type,
+        personName: personName,
+        amount: amount,
+        description: description,
+      );
       await load();
       return true;
     } catch (_) {

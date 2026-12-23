@@ -16,12 +16,12 @@ MicFailure classifyMicFailure(SpeechRecognitionError? error) {
   return MicFailure.unsupported;
 }
 
-/// Indonesian user-facing message for a mic failure.
+/// English user-facing message for a mic failure.
 String micFailureMessage(MicFailure failure) {
   switch (failure) {
     case MicFailure.permissionDenied:
-      return 'Izin mikrofon ditolak. Aktifkan di Pengaturan › Aplikasi › Cuan › Izin.';
+      return 'Microphone permission denied. Enable it in Settings › Apps › Cuan › Permissions.';
     case MicFailure.unsupported:
-      return 'Perangkat ini tidak mendukung pengenalan suara.';
+      return 'Speech recognition is unavailable on this device.';
   }
 }

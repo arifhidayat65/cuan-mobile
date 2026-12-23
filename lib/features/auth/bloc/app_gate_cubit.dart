@@ -1,57 +1,113 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../../core/security/app_pin_service.dart';
 import '../../../core/security/biometric_service.dart';
+import '../../../core/security/device_security_preferences.dart';
 import '../../onboarding/presentation/onboarding_screen.dart';
 
-/// App startup gate state.
 class AppGateState {
   const AppGateState({
     this.checking = true,
     this.locked = false,
+    this.failed = false,
     this.showOnboarding = false,
+    this.pinEnabled = false,
+    this.biometricEnabled = false,
   });
 
   final bool checking;
   final bool locked;
+  final bool failed;
   final bool showOnboarding;
-
-  AppGateState copyWith({
-    bool? checking,
-    bool? locked,
-    bool? showOnboarding,
-  }) {
-    return AppGateState(
-      checking: checking ?? this.checking,
-      locked: locked ?? this.locked,
-      showOnboarding: showOnboarding ?? this.showOnboarding,
-    );
-  }
+  final bool pinEnabled;
+  final bool biometricEnabled;
 }
 
-/// Startup gates (onboarding → biometric lock → auth).
-/// Replaces _AppRootState setState — BLoC only.
 class AppGateCubit extends Cubit<AppGateState> {
-  AppGateCubit() : super(const AppGateState());
+  AppGateCubit({AppPinService? pin, Duration Function()? elapsed})
+    : _pin = pin ?? AppPinService.instance,
+      _elapsed = elapsed ?? (() => _clock.elapsed),
+      super(const AppGateState());
 
-  Future<void> checkGates() async {
-    final onboardDone = await OnboardingScreen.isDone;
-    final bioEnabled = await BiometricService.instance.isEnabled;
-    final bioAvailable = await BiometricService.instance.isAvailable;
-    emit(AppGateState(
-      checking: false,
-      showOnboarding: !onboardDone,
-      locked: bioEnabled && bioAvailable && onboardDone,
-    ));
+  static final _clock = Stopwatch()..start();
+  final AppPinService _pin;
+  final Duration Function() _elapsed;
+  Duration? _hiddenAt;
+  DateTime? _hiddenWallTime;
+  Duration? _timeAwayBeingChecked;
+
+  Future<void> checkGates() => _check();
+
+  Future<void> completeOnboarding() => _check();
+
+  void noteHidden() {
+    _hiddenAt ??= _elapsed();
+    _hiddenWallTime ??= DateTime.now();
   }
 
-  Future<void> completeOnboarding() async {
-    final enabled = await BiometricService.instance.isEnabled;
-    final available = await BiometricService.instance.isAvailable;
-    emit(state.copyWith(
-      showOnboarding: false,
-      locked: enabled && available,
-    ));
+  Future<void> protectOnResume() async {
+    final hiddenAt = _hiddenAt;
+    final wallTime = _hiddenWallTime;
+    _hiddenAt = null;
+    _hiddenWallTime = null;
+    if (hiddenAt == null || wallTime == null || state.locked || state.failed)
+      return;
+
+    final elapsed = _elapsed() - hiddenAt;
+    final wallElapsed = DateTime.now().difference(wallTime);
+    final timeAway = wallElapsed.isNegative
+        ? AppLockDelay.fiveMinutes.duration
+        : wallElapsed > elapsed
+        ? wallElapsed
+        : elapsed;
+    if (state.checking) {
+      final current = _timeAwayBeingChecked;
+      if (current != null && timeAway > current)
+        _timeAwayBeingChecked = timeAway;
+      return;
+    }
+    await _check(timeAway: timeAway);
   }
 
-  void unlock() => emit(state.copyWith(locked: false));
+  Future<void> _check({Duration? timeAway}) async {
+    _timeAwayBeingChecked = timeAway;
+    emit(const AppGateState());
+    try {
+      final onboardDone = await OnboardingScreen.isDone;
+      final bioEnabled = await BiometricService.instance.isEnabled;
+      final pinEnabled = await _pin.isEnabled;
+      final enabled = bioEnabled || pinEnabled;
+      final delay = enabled && timeAway != null
+          ? (await DeviceSecurityPreferences.lockDelay).duration
+          : Duration.zero;
+      final elapsed = _timeAwayBeingChecked;
+      final locked = enabled && (elapsed == null || elapsed >= delay);
+      if (isClosed) return;
+      emit(
+        AppGateState(
+          checking: false,
+          showOnboarding: !onboardDone,
+          locked: locked,
+          pinEnabled: pinEnabled,
+          biometricEnabled: bioEnabled,
+        ),
+      );
+    } catch (_) {
+      if (!isClosed) emit(const AppGateState(checking: false, failed: true));
+    } finally {
+      _timeAwayBeingChecked = null;
+    }
+  }
+
+  void unlock() {
+    if (!state.locked) return;
+    emit(
+      AppGateState(
+        checking: false,
+        showOnboarding: state.showOnboarding,
+        pinEnabled: state.pinEnabled,
+        biometricEnabled: state.biometricEnabled,
+      ),
+    );
+  }
 }

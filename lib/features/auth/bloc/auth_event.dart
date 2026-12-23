@@ -57,3 +57,14 @@ final class AuthValidationError extends AuthEvent {
 final class AuthLogoutRequested extends AuthEvent {
   const AuthLogoutRequested();
 }
+
+final class AuthSecondFactorSubmitted extends AuthEvent {
+  const AuthSecondFactorSubmitted(this.code, {required this.backup});
+
+  final String code;
+  final bool backup;
+}
+
+final class AuthSecondFactorCancelled extends AuthEvent {
+  const AuthSecondFactorCancelled();
+}

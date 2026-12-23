@@ -1,6 +1,6 @@
 import 'dart:math' as math;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../theme/ledger_theme.dart';
 
@@ -13,14 +13,14 @@ class BorderBeam extends StatefulWidget {
     super.key,
     required this.child,
     this.size = 36,
-    this.beamColor = LedgerTheme.accent,
+    this.beamColor,
     this.trackAlpha = 0.18,
     this.duration = const Duration(seconds: 3),
   });
 
   final Widget child;
   final double size;
-  final Color beamColor;
+  final Color? beamColor;
   final double trackAlpha;
   final Duration duration;
 
@@ -53,7 +53,9 @@ class _BorderBeamState extends State<BorderBeam>
         decoration: BoxDecoration(
           shape: BoxShape.circle,
           border: Border.all(
-            color: widget.beamColor.withValues(alpha: widget.trackAlpha),
+            color: (widget.beamColor ?? LedgerTheme.accent).withValues(
+              alpha: widget.trackAlpha,
+            ),
             width: 1.5,
           ),
         ),
@@ -68,7 +70,7 @@ class _BorderBeamState extends State<BorderBeam>
         builder: (_, child) => CustomPaint(
           painter: _BeamPainter(
             progress: _c.value,
-            beamColor: widget.beamColor,
+            beamColor: (widget.beamColor ?? LedgerTheme.accent),
             trackAlpha: widget.trackAlpha,
           ),
           child: child,

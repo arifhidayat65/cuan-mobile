@@ -8,8 +8,8 @@ import 'settings_state.dart';
 /// Settings: profile info + local preference toggles.
 class SettingsCubit extends Cubit<SettingsState> {
   SettingsCubit(this._repo, {NotificationService? push})
-      : _push = push ?? notifications,
-        super(const SettingsState());
+    : _push = push ?? notifications,
+      super(const SettingsState());
 
   final SettingsRepository _repo;
   final NotificationService _push;
@@ -19,23 +19,24 @@ class SettingsCubit extends Cubit<SettingsState> {
     final bioEnabled = await BiometricService.instance.isEnabled;
     final bioAvailable = await BiometricService.instance.isAvailable;
     final pushEnabled = await _push.isPushEnabled();
-    emit(
-      state.copyWith(
-        loading: false,
-        userName: profile?['name'] ?? '',
-        userEmail: profile?['email'] ?? '',
-        biometricEnabled: bioEnabled,
-        biometricAvailable: bioAvailable,
-        notificationsEnabled: pushEnabled,
-      ),
-    );
+    if (!isClosed)
+      emit(
+        state.copyWith(
+          loading: false,
+          userName: profile?['name'] ?? '',
+          userEmail: profile?['email'] ?? '',
+          biometricEnabled: bioEnabled,
+          biometricAvailable: bioAvailable,
+          notificationsEnabled: pushEnabled,
+        ),
+      );
   }
 
   /// Toggle push notifications — persists the preference AND actually
   /// controls token sync / foreground display via [NotificationService].
   Future<void> toggleNotifications(bool value) async {
     await _push.setPushEnabled(value);
-    emit(state.copyWith(notificationsEnabled: value));
+    if (!isClosed) emit(state.copyWith(notificationsEnabled: value));
   }
 
   /// Toggle biometric — verifies with actual biometric prompt when enabling.
@@ -45,7 +46,7 @@ class SettingsCubit extends Cubit<SettingsState> {
       if (!ok) return false;
     }
     await BiometricService.instance.setEnabled(value);
-    emit(state.copyWith(biometricEnabled: value));
+    if (!isClosed) emit(state.copyWith(biometricEnabled: value));
     return true;
   }
 

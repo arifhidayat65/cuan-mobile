@@ -9,11 +9,7 @@ class AccountsRepository {
     required String type,
     double? initialBalance,
   }) =>
-      api.createAccount(
-        name: name,
-        type: type,
-        initialBalance: initialBalance,
-      );
+      api.createAccount(name: name, type: type, initialBalance: initialBalance);
 
   Future<void> deleteAccount(String id) => api.deleteAccount(id);
 }

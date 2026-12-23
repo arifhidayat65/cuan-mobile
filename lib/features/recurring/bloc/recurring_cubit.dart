@@ -11,19 +11,22 @@ class RecurringCubit extends Cubit<RecurringState> {
   final RecurringRepository _repo;
 
   Future<void> load() async {
+    if (isClosed) return;
     emit(state.copyWith(status: RecurringStatus.loading));
     try {
       final items = await _repo.list();
-      emit(state.copyWith(status: RecurringStatus.loaded, items: items));
+      if (!isClosed)
+        emit(state.copyWith(status: RecurringStatus.loaded, items: items));
     } catch (e) {
       final err = classifyLoadError(e);
-      emit(
-        state.copyWith(
-          status: RecurringStatus.error,
-          errorMessage: err.message,
-          sessionExpired: err.sessionExpired,
-        ),
-      );
+      if (!isClosed)
+        emit(
+          state.copyWith(
+            status: RecurringStatus.error,
+            errorMessage: err.message,
+            sessionExpired: err.sessionExpired,
+          ),
+        );
     }
   }
 
@@ -78,13 +81,16 @@ class RecurringCubit extends Cubit<RecurringState> {
   }
 
   /// Trigger manual generation of due transactions. Returns count generated.
-  Future<int> generateNow() async {
+  Future<int?>? _generation;
+  Future<int?> generateNow() =>
+      _generation ??= _generate().whenComplete(() => _generation = null);
+  Future<int?> _generate() async {
     try {
       final count = await _repo.generate();
       await load();
       return count;
     } catch (_) {
-      return 0;
+      return null;
     }
   }
 }

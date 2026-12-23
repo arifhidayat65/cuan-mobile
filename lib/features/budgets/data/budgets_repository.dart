@@ -11,6 +11,5 @@ class BudgetsRepository {
     required int categoryId,
     required double limit,
     required String month,
-  }) =>
-      api.createBudget(categoryId: categoryId, limit: limit, month: month);
+  }) => api.createBudget(categoryId: categoryId, limit: limit, month: month);
 }

@@ -2,6 +2,16 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+    <key>NSCameraUsageDescription</key>
+    <string>Cuan menggunakan kamera untuk membaca total pada struk.</string>
+    <key>NSPhotoLibraryUsageDescription</key>
+    <string>Cuan membuka foto yang Anda pilih untuk dilampirkan pada transaksi.</string>
+    <key>NSFaceIDUsageDescription</key>
+    <string>Verifikasi identitas untuk membuka data keuangan Cuan.</string>
+    <key>NSMicrophoneUsageDescription</key>
+    <string>Rekam ucapan saat Anda memilih input suara di asisten.</string>
+    <key>NSSpeechRecognitionUsageDescription</key>
+    <string>Ubah ucapan menjadi teks untuk mencatat transaksi.</string>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>

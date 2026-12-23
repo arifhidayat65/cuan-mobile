@@ -19,7 +19,9 @@ final class AccountsState extends Equatable {
   final bool sessionExpired;
 
   double get total => accounts.fold(
-      0.0, (s, a) => s + ((a['balance'] as num?)?.toDouble() ?? 0));
+    0.0,
+    (s, a) => s + ((a['balance'] as num?)?.toDouble() ?? 0),
+  );
 
   AccountsState copyWith({
     AccountsStatus? status,

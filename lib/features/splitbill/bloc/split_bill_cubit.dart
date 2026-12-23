@@ -1,3 +1,5 @@
+import '../../../core/utils/rupiah.dart';
+
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../core/utils/load_error.dart';
@@ -52,13 +54,13 @@ class SplitBillState {
 /// so the split is visible again on the debts page.
 class SplitBillCubit extends Cubit<SplitBillState> {
   SplitBillCubit({DebtRepository? debtRepository})
-      : _debts = debtRepository ?? DebtRepository(),
-        super(const SplitBillState());
+    : _debts = debtRepository ?? DebtRepository(),
+      super(const SplitBillState());
 
   final DebtRepository _debts;
 
   void setTotal(String text) =>
-      emit(state.copyWith(total: double.tryParse(text) ?? 0));
+      emit(state.copyWith(total: parseRupiah(text)?.toDouble() ?? 0));
 
   void setPeople(String text) =>
       emit(state.copyWith(people: int.tryParse(text) ?? 0));
@@ -73,9 +75,9 @@ class SplitBillCubit extends Cubit<SplitBillState> {
 
   /// Human-readable breakdown stored as the debt description.
   String buildDescription() {
-    final parts = <String>['${state.people} orang'];
+    final parts = <String>['${state.people} people'];
     if (state.taxPercent > 0) {
-      parts.add('Pajak ${state.taxPercent.toStringAsFixed(0)}%');
+      parts.add('Tax ${state.taxPercent.toStringAsFixed(0)}%');
     }
     if (state.tipPercent > 0) {
       parts.add('Tip ${state.tipPercent.toStringAsFixed(0)}%');
@@ -85,24 +87,31 @@ class SplitBillCubit extends Cubit<SplitBillState> {
 
   /// Save the split as a piutang debt. Returns true on success.
   Future<bool> save({required String label}) async {
+    if (state.saving ||
+        !receivableAmount.isFinite ||
+        receivableAmount > 9007199254740991)
+      return false;
     final amount = receivableAmount.round();
     if (amount <= 0) return false;
-    final name = label.trim().isEmpty ? 'Patungan' : label.trim();
+    final name = label.trim().isEmpty ? 'Split bill' : label.trim();
     emit(state.copyWith(saving: true, clearSaveError: true));
     try {
       await _debts.create(
         type: 'piutang',
-        personName: '$name (${state.people} orang)',
+        personName: '$name (${state.people} people)',
         amount: amount.toString(),
         description: buildDescription(),
       );
-      emit(state.copyWith(saving: false));
+      if (!isClosed) emit(state.copyWith(saving: false));
       return true;
     } catch (e) {
-      emit(state.copyWith(
-        saving: false,
-        saveError: classifyLoadError(e).message,
-      ));
+      if (!isClosed)
+        emit(
+          state.copyWith(
+            saving: false,
+            saveError: classifyLoadError(e).message,
+          ),
+        );
       return false;
     }
   }

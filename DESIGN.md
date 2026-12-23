@@ -12,23 +12,31 @@ Mobile app screens — personal finance companion (native mobile, portrait, thum
 - **Emotional tone**: calm, intimate, premium. Like a private banker, not a game.
 - **Constraint from user**: UI/UX must be DIFFERENT from the website.
 
-## 3. Visual Direction: "Midnight Ledger"
-A dark-first, chat-centric private-banking aesthetic. Deliberately NOT the web's
-light editorial dashboard (light bg, sidebar nav, KPI card grid).
+## 3. Ink and warm paper
 
-- **Mood**: precise, sober, high-trust, intimate. Quiet confidence after dark.
-- **Palette**:
-  - Base: deep green-black `#0B0F0E` (never pure black, never purple/indigo)
-  - Surface: `#141A17` cards on base; borders `white 8%`
-  - Text: warm paper-white `#F2F5F3`; muted `#8A938E`
-  - Accent (single, restrained): brand teal `#5EEAD4` — reserved for the AI
-    assistant and primary actions only
-  - Semantic: income `#4ADE80`, expense `#F87171`
+The approved treatment uses cobalt for actions, green for incoming money and brick for spending. Signed figures and direction icons keep the meaning visible without color. Both modes retain the same mobile hierarchy and flows.
+
+### Approaches
+Forest green would keep the previous identity but compete with income. Copper would overlap budget warnings. Ink and cobalt separate actions from financial status and keep warm neutral surfaces for reading.
+
+| Role | Light | Dark |
+|---|---|---|
+| Page | #FAF7F0 | #101A2B |
+| Surface | #FFFEFB | #19263B |
+| Fields | #F0EDE6 | #23334C |
+| Text | #15263F | #F6F4EE |
+| Supporting text | #49586C | #B5C3D9 |
+| Action | #1744B6 | #A2C1FF |
+| Income | #09613E | #78DCAE |
+| Expense | #9F3422 | #FFAC96 |
+
+Use a quiet ink gradient only behind balance summaries and profile identity with independent paper text. Keep actions solid and charts flat. Contrast targets are 4.5:1 for text and 3:1 for chart marks.
+
 - **Typography**:
   - Display: serif (Georgia/system serif) — ONLY for the balance hero. This is
     the distinctive editorial signature, shared with web but used differently.
   - UI: system sans. Numerals: tabular, tightly set.
-  - No Inter/Geist-as-default thinking; system fonts are a deliberate native choice.
+  - Inter and Playfair Display retain the existing typographic hierarchy.
 - **Radius**: 20px cards, 28px bottom sheets, pill inputs. Not "rounded on everything" —
   list rows are flush, sheets are the roundest element.
 - **Icon style**: Lucide-style outline icons (via `lucide_icons` package), 1.75 stroke.
@@ -54,7 +62,7 @@ light editorial dashboard (light bg, sidebar nav, KPI card grid).
 
 ## 6. Anti-Slop Check (pre-build)
 - [x] Not a default shadcn/Material demo? Yes — custom dark theme, custom nav.
-- [x] Purple/indigo accent? No — teal, product-justified (brand).
+- [x] Purple/indigo accent? No — cobalt distinguishes actions.
 - [x] Gradient hero text? No — solid serif.
 - [x] Hero + 3 cards + CTA? No — chat-centric home.
 - [x] Emoji as icons? No — Lucide outlines.
