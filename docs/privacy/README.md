@@ -8,7 +8,7 @@ Cuan uses the name, email address and authentication information you provide to 
 
 ## Optional features
 
-- **Assistant.** When you send a message, Cuan processes the conversation and relevant financial context with its configured AI service. A message can contain personal information you choose to enter. Keep passwords, verification codes and payment card details out of messages. Voice entry uses your device's speech service, which may send audio for transcription.
+- **Assistant.** When external processing is enabled, Cuan sends your message, recent conversation, category labels, financial account names and types, and time zone through OpenRouter to NVIDIA Nemotron 3 Super. Results of requested actions can include transaction details and summaries. The [free endpoint terms](https://openrouter.ai/nvidia/nemotron-3-super-120b-a12b%3Afree/pricing) state that NVIDIA logs sessions for security and product improvement. Avoid using the assistant with personal or confidential information, including sensitive account names or prior messages. You can enter transactions manually. Voice entry uses your device's speech service, which may send audio for transcription.
 - **Receipts.** Local text recognition uses ML Kit on the device. Attached receipt photos are encrypted in app storage. Where a server-assisted scan is used, the selected image is sent to the backend and its vision service to extract transaction details. Original photos in your gallery remain under your control.
 - **Printing and exports.** When you print, the selected printer or Android print service receives the receipt details. When you export or share a report, the destination you choose receives that file. Ordinary PDF, spreadsheet and JSON exports can be read by anyone with access to the file. Password-protected backups require the password you set.
 - **Device features.** Android handles biometric authentication. Bluetooth access lets you select a paired printer. An enabled home-screen widget may display financial information outside the app. Push notifications use a device token processed by Firebase Cloud Messaging when configured and enabled. You can manage permissions in Android Settings.
@@ -17,7 +17,9 @@ Cuan uses the name, email address and authentication information you provide to 
 
 Synced records are stored with your account so they remain available across sessions. Offline drafts and local receipt attachments are stored separately on your device. Use **Settings → Account security → Delete Cuan account** to request deletion of your account and associated records. Follow the identity verification prompts. Uninstalling the app alone leaves the server account active.
 
-Deletion of active account records and expiration of backup copies are separate processes. Copies in service logs or existing backups may persist beyond deletion of the active records. Cuan does not specify a fixed expiration period for those copies in this policy. Files you exported, photos in your gallery and copies shared with other recipients must be managed separately.
+Deleting your account removes your profile and linked records from the active database, including sessions, transactions, financial accounts, budgets, savings goals, debts and chat history. For help outside the app, use the contact option below.
+
+Cloudflare's [D1 recovery history](https://developers.cloudflare.com/d1/reference/time-travel/) can retain earlier database states for up to 30 days on paid plans or 7 days on the free plan. [Workers Logs](https://developers.cloudflare.com/workers/observability/logs/workers-logs/) has a maximum retention period of 7 days when enabled. These windows apply only to those Cloudflare services. Separate encrypted administrative exports and AI provider logs may persist longer. Their expiration periods are unconfirmed. Manage your own exported files, gallery photos and copies shared with other recipients separately.
 
 ## Contact the developer
 
